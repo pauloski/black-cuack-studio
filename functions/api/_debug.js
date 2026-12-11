@@ -1,5 +1,5 @@
 /* TEMPORAL — diagnóstico de bindings en Preview. BORRAR antes de entregar.
-   No expone secretos: solo presencia de bindings y si la clave "2026" existe. */
+   Solo lectura: presencia de bindings y si la clave "2026" es visible. */
 export async function onRequestGet(context) {
   const { env } = context;
   const out = {
@@ -19,7 +19,7 @@ export async function onRequestGet(context) {
       out.editionsKeys = list.keys.map((k) => k.name);
     }
   } catch (e) {
-    out.error = String(e && e.message || e);
+    out.error = String((e && e.message) || e);
   }
   return new Response(JSON.stringify(out, null, 2), {
     status: 200,
