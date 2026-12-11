@@ -18,7 +18,12 @@ export async function onRequest(context) {
 
   const resolved = await resolveEditionFromParts(env, parts);
   if (!resolved) {
-    // Edición inexistente: no confirmamos nada, mandamos a la pantalla genérica.
+    // Puede ser un asset estático real bajo /familias/ (app.css, app.js, etc.).
+    // El catch-all tiene prioridad sobre los assets en Pages, así que delegamos
+    // explícitamente; si existe, lo servimos tal cual.
+    const asset = await env.ASSETS.fetch(request);
+    if (asset.status !== 404) return asset;
+    // Ni edición ni asset: pantalla genérica, sin confirmar nada.
     return Response.redirect(url.origin + '/familias/', 302);
   }
 
