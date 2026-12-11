@@ -32,17 +32,17 @@ function needSecret() {
   if (!SECRET) { console.error('Falta COOKIE_SECRET en el entorno.'); process.exit(1); }
 }
 
-function ask(q, { silent = false } = {}) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-  if (silent) {
-    // Oculta el eco de lo tecleado: solo imprime el prompt una vez.
-    let printed = false;
-    rl._writeToOutput = () => { if (!printed) { rl.output.write(q); printed = true; } };
+let _rl = null;
+function prompt(q, flag) {
+  if (!process.stdin.isTTY) {
+    console.error(`\nFalta un valor y no hay terminal interactiva para preguntarlo.\n` +
+      `Pásalo por flag:  --${flag} "<valor>"   (para el código también sirve la variable EDITION_CODE).`);
+    process.exit(1);
   }
-  return new Promise((resolve) => {
-    rl.question(q, (a) => { rl.close(); if (silent) process.stdout.write('\n'); resolve(a.trim()); });
-  });
+  if (!_rl) _rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((res) => _rl.question(q, (a) => res(a.trim())));
 }
+function closePrompt() { if (_rl) { _rl.close(); _rl = null; } }
 
 function kvGet(key) {
   const r = run('wrangler', ['kv', 'key', 'get', key, '--namespace-id', NS], { quiet: true, allowFail: true });
@@ -62,10 +62,12 @@ async function create() {
   needEnv(); needSecret();
   if (!id) { console.error('Uso: edition.mjs create <id>  (ej. 2026  o  2027/montessori-yerpun)'); process.exit(1); }
   if (kvGet(id)) { console.error(`La edición "${id}" ya existe. Usa set-code/close para modificarla.`); process.exit(1); }
-  const title = await ask('Título (ej. Animakids 2026): ');
-  const code = await ask('Código de acceso (se enviará por WhatsApp): ', { silent: true });
-  const accessUntil = await ask('Acceso hasta (YYYY-MM-DD, ej. 2027-03-31): ');
-  const reviewUrl = (await ask(`URL de reseña [${DEFAULT_REVIEW}]: `)) || DEFAULT_REVIEW;
+  const title = args.title || await prompt('Título (ej. Animakids 2026): ', 'title');
+  const code = args.code || process.env.EDITION_CODE || await prompt('Código de acceso (se enviará por WhatsApp): ', 'code');
+  const accessUntil = args.until || await prompt('Acceso hasta (YYYY-MM-DD, ej. 2027-03-31): ', 'until');
+  const reviewUrl = args.review || (await prompt(`URL de reseña [${DEFAULT_REVIEW}]: `, 'review')) || DEFAULT_REVIEW;
+  closePrompt();
+  if (!code) { console.error('El código no puede ir vacío.'); process.exit(1); }
   const val = {
     title: title || id,
     codeHash: codeHashHex(SECRET, code),
@@ -83,7 +85,9 @@ async function setCode() {
   needEnv(); needSecret();
   const cur = kvGet(id);
   if (!cur) { console.error(`No existe la edición "${id}".`); process.exit(1); }
-  const code = await ask('Nuevo código: ', { silent: true });
+  const code = args.code || process.env.EDITION_CODE || await prompt('Nuevo código: ', 'code');
+  closePrompt();
+  if (!code) { console.error('El código no puede ir vacío.'); process.exit(1); }
   cur.codeHash = codeHashHex(SECRET, code);
   kvPut(id, cur);
   console.log(`✓ Código actualizado para "${id}".`);
