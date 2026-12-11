@@ -3,6 +3,7 @@ Allow: /
 Disallow: /api/
 Disallow: /admin
 Disallow: /checkout
+Disallow: /familias/
 
 # Fork llave-en-mano: cambiar el dominio del Sitemap al del cliente.
 Sitemap: https://blackquack.cl/sitemap.xml

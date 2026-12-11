@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Zona de familias · Animakids — BlackQuack</title>
+<meta name="description" content="Zona privada de descargas para las familias del taller Animakids de BlackQuack.">
+<!-- Open Graph NEUTRAL para WhatsApp: logo + texto, sin fotos de niños. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Zona de familias Animakids 2026">
+<meta property="og:description" content="Espacio privado para las familias del taller. Ingresa con el código que te enviamos.">
+<meta property="og:image" content="/images/familias-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/familias/app.css?v=1">
+</head>
+<body>
+
+<!-- ======================= ACCESO ======================= -->
+<main id="view-access" class="view" hidden>
+  <div class="access-card">
+    <img class="access-duck" src="/images/blacky-animakids-light.svg" alt="Blacky, la mascota de BlackQuack" width="150" height="150">
+    <h1 id="access-title">Zona de familias</h1>
+    <p id="access-sub" class="muted"></p>
+    <form id="access-form" novalidate>
+      <label for="code">Código de acceso</label>
+      <input id="code" name="code" type="text" inputmode="text" autocomplete="one-time-code"
+             autocapitalize="characters" spellcheck="false" required
+             aria-describedby="access-error" placeholder="Escribe tu código">
+      <button class="btn" type="submit" id="access-btn">Entrar</button>
+      <p id="access-error" class="form-error" role="alert" aria-live="assertive" hidden></p>
+    </form>
+  </div>
+  <p class="access-foot muted">¿Problemas para entrar? Escríbenos a <a href="mailto:contacto@blackquack.cl">contacto@blackquack.cl</a></p>
+</main>
+
+<!-- ======================= CERRADO ======================= -->
+<main id="view-closed" class="view" hidden>
+  <div class="access-card">
+    <img class="access-duck" src="/images/blacky-animakids-light.svg" alt="Blacky, la mascota de BlackQuack" width="150" height="150">
+    <h1>Este espacio ya cerró</h1>
+    <p class="muted">Gracias por acompañarnos. Si necesitas el material, escríbenos a <a href="mailto:contacto@blackquack.cl">contacto@blackquack.cl</a>.</p>
+  </div>
+</main>
+
+<!-- ======================= GALERÍA ======================= -->
+<div id="view-gallery" class="view" hidden>
+  <header class="fam-header">
+    <div class="wrap fam-header-in">
+      <img src="/images/blacky-animakids-light.svg" alt="" aria-hidden="true" width="44" height="44">
+      <div>
+        <p class="eyebrow">Zona de familias</p>
+        <h1 id="gallery-title">Animakids</h1>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner de reseña (cerrable). Nunca bloquea ni condiciona descargas. -->
+  <section id="review-banner" class="review-banner wrap" hidden>
+    <button class="review-close" id="review-close" aria-label="Cerrar invitación">×</button>
+    <div class="review-in">
+      <p class="review-title">¡Vamos por la Edición 2 de Animakids! 🎬</p>
+      <p>Cuéntanos cómo fue la experiencia en Google. Tus palabras nos ayudarán a presentar Animakids al colegio y abrir una nueva edición en 2027.</p>
+      <a id="review-link" class="btn" target="_blank" rel="noopener noreferrer">Dejar mi opinión</a>
+      <p class="review-note muted">Será pública con tu nombre de cuenta de Google. Toma 1 minuto.</p>
+    </div>
+  </section>
+
+  <main class="wrap fam-main">
+    <!-- VIDEOS -->
+    <section aria-labelledby="h-videos" class="fam-section">
+      <h2 id="h-videos">Videos</h2>
+      <div id="videos-grid" class="grid-cards"></div>
+    </section>
+
+    <!-- ENCUESTA (acción secundaria) -->
+    <section id="survey-block" class="survey-block" aria-labelledby="h-survey" hidden>
+      <div class="survey-card">
+        <span class="survey-icon" aria-hidden="true">📝</span>
+        <div>
+          <h2 id="h-survey">Ayúdanos a mejorar Animakids</h2>
+          <p>Tus respuestas nos ayudan a diseñar la próxima edición del taller y a mostrarle al colegio qué vivieron los niños y niñas este año. Son 6 preguntas, toma 2 minutos y es anónima.</p>
+          <button class="btn secondary" id="survey-open">Responder encuesta</button>
+          <p id="survey-done-note" class="muted" hidden>¡Gracias! Ya registramos tus respuestas. 💛</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOTOS -->
+    <section aria-labelledby="h-fotos" class="fam-section">
+      <h2 id="h-fotos">Fotos</h2>
+      <div id="albums-grid" class="grid-cards"></div>
+    </section>
+  </main>
+
+  <footer class="fam-footer">
+    <div class="wrap">
+      <p class="footer-care">Este material incluye a niños y niñas del taller. Por favor no lo compartas ni lo publiques en redes sin el permiso de sus familias.</p>
+      <p><a id="footer-review" href="#" target="_blank" rel="noopener noreferrer" hidden>Dejar mi opinión en Google</a> · <a href="#" id="footer-survey">Responder encuesta</a> · <a href="mailto:contacto@blackquack.cl">contacto@blackquack.cl</a></p>
+    </div>
+  </footer>
+</div>
+
+<!-- ======================= MODAL VIDEO ======================= -->
+<div id="video-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="vm-title" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-box video-box">
+    <button class="modal-close" data-close aria-label="Cerrar">×</button>
+    <h3 id="vm-title" class="vm-title"></h3>
+    <video id="vm-video" controls playsinline preload="none"></video>
+    <div class="vm-actions">
+      <a id="vm-download" class="btn" download>Descargar</a>
+      <p class="muted vm-note">Calidad original. Si usas datos móviles, ten en cuenta el peso.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= LIGHTBOX ======================= -->
+<div id="lightbox" class="modal lightbox" role="dialog" aria-modal="true" aria-label="Foto" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <button class="lb-nav lb-prev" id="lb-prev" aria-label="Anterior">‹</button>
+  <button class="lb-nav lb-next" id="lb-next" aria-label="Siguiente">›</button>
+  <button class="modal-close" data-close aria-label="Cerrar">×</button>
+  <figure class="lb-figure">
+    <img id="lb-img" alt="">
+    <figcaption class="lb-actions">
+      <a id="lb-download" class="btn" download>Descargar foto</a>
+    </figcaption>
+  </figure>
+</div>
+
+<!-- ======================= ALBUM (grilla de miniaturas) ======================= -->
+<div id="album-modal" class="modal album-modal" role="dialog" aria-modal="true" aria-labelledby="am-title" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-box album-box">
+    <div class="album-head">
+      <h3 id="am-title"></h3>
+      <div class="album-head-actions">
+        <a id="am-zip" class="btn secondary">Descargar álbum (zip)</a>
+        <button class="modal-close" data-close aria-label="Cerrar">×</button>
+      </div>
+    </div>
+    <div id="album-grid" class="album-grid"></div>
+  </div>
+</div>
+
+<!-- ======================= ENCUESTA (panel) ======================= -->
+<div id="survey-modal" class="modal survey-modal" role="dialog" aria-modal="true" aria-labelledby="sm-title" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-box survey-sheet">
+    <div class="survey-topbar">
+      <h3 id="sm-title">Encuesta Animakids</h3>
+      <button class="modal-close" data-close aria-label="Cerrar (se guarda lo escrito)">×</button>
+    </div>
+    <div class="survey-progress" aria-hidden="true"><span id="survey-bar"></span></div>
+    <form id="survey-form" class="survey-form"><!-- preguntas inyectadas por JS --></form>
+    <div id="survey-thanks" class="survey-thanks" hidden>
+      <span class="survey-icon" aria-hidden="true">🎬</span>
+      <h3>¡Gracias!</h3>
+      <p>Tus respuestas nos ayudan muchísimo a preparar la Edición 2.</p>
+      <button class="btn" id="survey-back">Volver a la galería</button>
+    </div>
+  </div>
+</div>
+
+<script src="/familias/app.js?v=1"></script>
+</body>
+</html>

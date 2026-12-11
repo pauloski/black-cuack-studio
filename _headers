@@ -11,8 +11,17 @@
 /images/*
   Cache-Control: public, max-age=86400
 
-/media/*
+# Assets estáticos del flipbook (NO toda /media/*: el material de familias bajo
+# /media/<edición>/ es privado y lo sirve una Function con Cache-Control: private,no-store).
+/media/flipbook-loop.mp4
+  Cache-Control: public, max-age=604800
+/media/flipbook-loop2.mp4
   Cache-Control: public, max-age=604800
 
 /animakids/*
   Cache-Control: public, max-age=604800
+
+# Zona de familias: material de menores. Nunca indexar ni cachear.
+/familias/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

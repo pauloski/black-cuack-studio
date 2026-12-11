@@ -16,3 +16,7 @@ node_modules/
 
 # imágenes fuente pesadas y sin uso (el sitio usa el CDN de Contentful)
 images/product/
+
+# Zona de familias: salidas locales del procesamiento (pesadas) y exports de encuestas
+scripts/familias/build/
+scripts/familias/export/

@@ -1,0 +1,363 @@
+/* ============================================================================
+   Zona de familias — lógica del cliente (sin framework).
+   El estado de la edición llega inyectado por el servidor en window.__FAM__.
+   El contenido se renderiza desde /media/<edición>/manifest.json (protegido).
+   El código de acceso nunca vive aquí.
+   ============================================================================ */
+(function () {
+  'use strict';
+  var FAM = window.__FAM__ || null;             // { edition, authed, closed } o null (genérico)
+  var edition = FAM && FAM.edition ? FAM.edition : null;
+  var editionId = edition ? edition.id : null;
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  function show(view) {
+    ['view-access', 'view-closed', 'view-gallery'].forEach(function (id) {
+      var n = document.getElementById(id); if (n) n.hidden = (id !== view);
+    });
+  }
+  function mediaUrl(path, download) {
+    return '/media/' + editionId + '/' + String(path).split('/').map(encodeURIComponent).join('/') + (download ? '?download=1' : '');
+  }
+
+  // ----------------------------------------------------------------- Router
+  function boot() {
+    if (FAM && FAM.closed) { show('view-closed'); return; }
+    if (FAM && FAM.authed) { show('view-gallery'); initGallery(); return; }
+    show('view-access'); initAccess();
+  }
+
+  // ----------------------------------------------------------------- Acceso
+  function initAccess() {
+    var title = $('#access-title'), sub = $('#access-sub');
+    if (edition) { title.textContent = 'Zona de familias'; sub.textContent = edition.title; }
+    else { title.textContent = 'Ingresa a la zona de tu taller'; sub.textContent = 'Este espacio es solo para las familias del taller. Ingresa el código que te enviamos por WhatsApp.'; }
+
+    var form = $('#access-form'), input = $('#code'), btn = $('#access-btn'), err = $('#access-error');
+    input.focus();
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var code = input.value.trim();
+      err.hidden = true;
+      if (!code) { err.textContent = 'Escribe el código que te enviamos.'; err.hidden = false; return; }
+      btn.disabled = true; btn.textContent = 'Entrando…';
+      var body = { code: code }; if (editionId) body.edition = editionId;
+      fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+        .then(function (res) {
+          if (res.d && res.d.ok) { window.location.href = res.d.redirect; return; }
+          err.textContent = (res.d && res.d.message) || 'No pudimos validar el código.';
+          err.hidden = false; btn.disabled = false; btn.textContent = 'Entrar';
+        })
+        .catch(function () { err.textContent = 'Hubo un problema de conexión. Intenta de nuevo.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Entrar'; });
+    });
+  }
+
+  // ----------------------------------------------------------------- Galería
+  function initGallery() {
+    $('#gallery-title').textContent = edition.title;
+    document.title = 'Zona de familias · ' + edition.title + ' — BlackQuack';
+    setupReviewBanner();
+    setupModalInfra();
+    fetch(mediaUrl('manifest.json'), { credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('manifest'); return r.json(); })
+      .then(renderManifest)
+      .catch(function () {
+        $('#videos-grid').innerHTML = '<p class="muted">No pudimos cargar el material. Recarga la página o escríbenos a contacto@blackquack.cl.</p>';
+      });
+  }
+
+  function setupReviewBanner() {
+    var url = edition.reviewUrl;
+    var banner = $('#review-banner'), footerLink = $('#footer-review');
+    if (!url) return;
+    $('#review-link').href = url;
+    footerLink.href = url; footerLink.hidden = false;
+    if (sessionStorage.getItem('fam_review_closed_' + editionId) !== '1') banner.hidden = false;
+    $('#review-close').addEventListener('click', function () {
+      banner.hidden = true; sessionStorage.setItem('fam_review_closed_' + editionId, '1');
+    });
+  }
+
+  function renderManifest(m) {
+    renderVideos(m.videos || []);
+    renderAlbums(m.albums || [], m.allPhotosZip);
+    setupSurvey();
+  }
+
+  function renderVideos(videos) {
+    var grid = $('#videos-grid');
+    if (!videos.length) { grid.innerHTML = '<p class="muted">Aún no hay videos.</p>'; return; }
+    grid.innerHTML = '';
+    videos.forEach(function (v) {
+      var card = document.createElement('article'); card.className = 'card';
+      card.innerHTML =
+        '<button class="card-media" aria-label="Reproducir ' + esc(v.title) + '">' +
+          (v.poster ? '<img src="' + mediaUrl(v.poster) + '" alt="Miniatura de ' + esc(v.title) + '" loading="lazy">' : '') +
+          '<span class="card-play"><span>▶</span></span>' +
+          (v.duration ? '<span class="card-badge">' + esc(v.duration) + '</span>' : '') +
+        '</button>' +
+        '<div class="card-body">' +
+          '<p class="card-title">' + esc(v.title) + '</p>' +
+          '<p class="card-meta">' + esc(v.duration || '') + (v.originalSizeLabel ? ' · ' + esc(v.originalSizeLabel) : '') + '</p>' +
+        '</div>';
+      card.querySelector('.card-media').addEventListener('click', function () { openVideo(v); });
+      grid.appendChild(card);
+    });
+  }
+
+  function renderAlbums(albums, allZip) {
+    var grid = $('#albums-grid');
+    if (!albums.length) { grid.innerHTML = '<p class="muted">Aún no hay fotos.</p>'; return; }
+    grid.innerHTML = '';
+    albums.forEach(function (al) {
+      var card = document.createElement('article'); card.className = 'card';
+      card.innerHTML =
+        '<button class="card-media" aria-label="Abrir álbum ' + esc(al.title) + '">' +
+          (al.cover ? '<img src="' + mediaUrl(al.cover) + '" alt="Portada del álbum ' + esc(al.title) + '" loading="lazy">' : '') +
+          '<span class="card-count">' + al.count + ' fotos</span>' +
+        '</button>' +
+        '<div class="card-body"><p class="card-title">' + esc(al.title) + '</p></div>';
+      card.querySelector('.card-media').addEventListener('click', function () { openAlbum(al, allZip); });
+      grid.appendChild(card);
+    });
+  }
+
+  // ----------------------------------------------------------------- Modales (infra)
+  var openStack = [];
+  function setupModalInfra() {
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && openStack.length) { closeModal(openStack[openStack.length - 1]); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.modal [data-close]'), function (b) {
+      b.addEventListener('click', function () { var m = b.closest('.modal'); if (m) closeModal(m); });
+    });
+  }
+  function openModal(m) {
+    m._lastFocus = document.activeElement;
+    m.hidden = false; document.body.classList.add('modal-open');
+    openStack.push(m);
+    var f = m.querySelector('.modal-close'); if (f) f.focus();
+  }
+  function closeModal(m) {
+    m.hidden = true;
+    openStack = openStack.filter(function (x) { return x !== m; });
+    if (!openStack.length) document.body.classList.remove('modal-open');
+    if (m.id === 'video-modal') { var vid = $('#vm-video'); vid.pause(); vid.removeAttribute('src'); vid.load(); }
+    if (m._lastFocus && m._lastFocus.focus) m._lastFocus.focus();
+  }
+
+  // ----------------------------------------------------------------- Video
+  function openVideo(v) {
+    var m = $('#video-modal');
+    $('#vm-title').textContent = v.title;
+    var vid = $('#vm-video');
+    vid.poster = v.poster ? mediaUrl(v.poster) : '';
+    vid.src = mediaUrl(v.web);
+    var dl = $('#vm-download');
+    dl.href = mediaUrl(v.original, true);
+    dl.textContent = 'Descargar (calidad original' + (v.originalSizeLabel ? ', ' + v.originalSizeLabel : '') + ')';
+    openModal(m);
+  }
+
+  // ----------------------------------------------------------------- Álbum + Lightbox
+  var lb = { photos: [], i: 0, album: null };
+  function openAlbum(al, allZip) {
+    var m = $('#album-modal');
+    $('#am-title').textContent = al.title;
+    var zip = $('#am-zip');
+    var zipPath = al.zip || (allZip && allZip.path);
+    if (zipPath) {
+      zip.hidden = false; zip.href = mediaUrl(zipPath, true);
+      zip.textContent = 'Descargar álbum (zip' + (al.zipSizeLabel ? ', ' + al.zipSizeLabel : '') + ')';
+    } else { zip.hidden = true; }
+    var grid = $('#album-grid'); grid.innerHTML = '';
+    (al.photos || []).forEach(function (p, idx) {
+      var b = document.createElement('button');
+      b.setAttribute('aria-label', 'Abrir foto ' + (idx + 1) + ' de ' + al.count);
+      b.innerHTML = '<img src="' + mediaUrl(p.thumb) + '" alt="" loading="lazy">';
+      b.addEventListener('click', function () { openLightbox(al, idx); });
+      grid.appendChild(b);
+    });
+    openModal(m);
+  }
+
+  function openLightbox(al, idx) {
+    lb.photos = al.photos || []; lb.i = idx; lb.album = al;
+    renderLightbox();
+    openModal($('#lightbox'));
+  }
+  function renderLightbox() {
+    var p = lb.photos[lb.i]; if (!p) return;
+    var img = $('#lb-img');
+    img.src = mediaUrl(p.view);
+    img.alt = 'Foto ' + (lb.i + 1) + ' de ' + lb.photos.length + (lb.album ? ' — ' + lb.album.title : '');
+    $('#lb-download').href = mediaUrl(p.full, true);
+    $('#lb-prev').style.visibility = lb.photos.length > 1 ? 'visible' : 'hidden';
+    $('#lb-next').style.visibility = lb.photos.length > 1 ? 'visible' : 'hidden';
+  }
+  function lbStep(d) { lb.i = (lb.i + d + lb.photos.length) % lb.photos.length; renderLightbox(); }
+  $('#lb-prev').addEventListener('click', function () { lbStep(-1); });
+  $('#lb-next').addEventListener('click', function () { lbStep(1); });
+  document.addEventListener('keydown', function (e) {
+    if ($('#lightbox').hidden) return;
+    if (e.key === 'ArrowLeft') lbStep(-1);
+    else if (e.key === 'ArrowRight') lbStep(1);
+  });
+  // swipe táctil
+  (function () {
+    var x0 = null;
+    var fig = $('#lb-img');
+    fig.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    fig.addEventListener('touchend', function (e) {
+      if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 45) lbStep(dx < 0 ? 1 : -1); x0 = null;
+    }, { passive: true });
+  })();
+
+  // ----------------------------------------------------------------- Encuesta
+  var CHANGES = ['Paciencia', 'Creatividad', 'Trabajo en equipo', 'Confianza para mostrar su trabajo', 'Interés por crear en vez de solo ver pantallas', 'Otro'];
+  var SATIS = [['1', '😣', 'Muy insatisfecho/a'], ['2', '😕', 'Insatisfecho/a'], ['3', '😐', 'Neutral'], ['4', '🙂', 'Satisfecho/a'], ['5', '😄', 'Muy satisfecho/a']];
+  var draftKey, doneKey;
+
+  function setupSurvey() {
+    draftKey = 'fam_survey_draft_' + editionId; doneKey = 'fam_survey_' + editionId;
+    var block = $('#survey-block');
+    block.hidden = false;
+    if (sessionStorage.getItem(doneKey) === 'done') { $('#survey-open').hidden = true; $('#survey-done-note').hidden = false; }
+    buildSurveyForm();
+    $('#survey-open').addEventListener('click', openSurvey);
+    $('#footer-survey').addEventListener('click', function (e) { e.preventDefault(); openSurvey(); });
+    $('#survey-back').addEventListener('click', function () { closeModal($('#survey-modal')); });
+  }
+
+  function courseOptions() {
+    var cs = (edition.courses && edition.courses.length) ? edition.courses : ['3° básico', '4° básico', '5° básico', '6° básico', 'Otro'];
+    return '<option value="">—</option>' + cs.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+  }
+
+  function buildSurveyForm() {
+    var f = $('#survey-form');
+    var satis = SATIS.map(function (s) {
+      return '<label class="opt"><input type="radio" name="satisfaccion" value="' + s[0] + '"><span aria-hidden="true">' + s[1] + '</span><span>' + esc(s[2]) + '</span></label>';
+    }).join('');
+    var changes = CHANGES.map(function (c) {
+      return '<label class="opt"><input type="checkbox" name="cambios" value="' + esc(c) + '"><span>' + esc(c) + '</span></label>';
+    }).join('');
+    var inscribe = ['Sí', 'Tal vez', 'No'].map(function (o) {
+      return '<label class="opt"><input type="radio" name="inscribiria" value="' + o + '"><span>' + o + '</span></label>';
+    }).join('');
+    var rec = '';
+    for (var n = 0; n <= 10; n++) rec += '<label class="opt scale"><input type="radio" name="recomendacion" value="' + n + '"><span>' + n + '</span></label>';
+
+    f.innerHTML =
+      '<div class="q"><label class="q-label" for="q-curso">1. Curso de tu hijo/a</label>' +
+        '<select id="q-curso" name="curso">' + courseOptions() + '</select></div>' +
+
+      '<fieldset class="q"><legend class="q-label">2. Satisfacción general con el taller <span class="req">*</span></legend>' +
+        '<div class="opt-row" style="flex-direction:column">' + satis + '</div>' +
+        '<p class="field-error" data-err="satisfaccion" hidden>Por favor elige una opción.</p></fieldset>' +
+
+      '<fieldset class="q"><legend class="q-label">3. ¿Qué cambios notaste en tu hijo/a?</legend>' +
+        '<p class="q-help">Puedes marcar varias.</p>' +
+        '<div class="opt-row" style="flex-direction:column">' + changes + '</div>' +
+        '<div id="q-cambios-otro" hidden><label class="sr-text" for="cambios-otro">¿Cuál otro cambio?</label>' +
+        '<textarea id="cambios-otro" name="cambiosOtro" maxlength="200" placeholder="Cuéntanos cuál"></textarea></div></fieldset>' +
+
+      '<fieldset class="q"><legend class="q-label">4. ¿Lo inscribirías en una segunda edición? <span class="req">*</span></legend>' +
+        '<div class="opt-row">' + inscribe + '</div>' +
+        '<p class="field-error" data-err="inscribiria" hidden>Por favor elige una opción.</p></fieldset>' +
+
+      '<fieldset class="q"><legend class="q-label">5. ¿Qué tan probable es que recomiendes el taller a otra familia?</legend>' +
+        '<div class="opt-row">' + rec + '</div>' +
+        '<div class="scale-ends"><span>0 · Nada probable</span><span>Muy probable · 10</span></div></fieldset>' +
+
+      '<div class="q"><label class="q-label" for="q-mejoraria">6. ¿Qué mejorarías?</label>' +
+        '<textarea id="q-mejoraria" name="mejoraria" maxlength="1000" placeholder="Opcional, hasta 1000 caracteres"></textarea></div>' +
+
+      '<div class="survey-actions"><button class="btn block" type="submit">Enviar respuestas</button></div>';
+
+    restoreDraft();
+    f.addEventListener('input', onSurveyInput);
+    f.addEventListener('submit', submitSurvey);
+  }
+
+  function onSurveyInput() {
+    var otro = $('#survey-form').querySelector('input[name="cambios"][value="Otro"]');
+    $('#q-cambios-otro').hidden = !(otro && otro.checked);
+    saveDraft(); updateProgress();
+  }
+
+  function readSurvey() {
+    var f = $('#survey-form');
+    var fd = new FormData(f);
+    var cambios = fd.getAll('cambios');
+    return {
+      curso: fd.get('curso') || '',
+      satisfaccion: fd.get('satisfaccion') || '',
+      cambios: cambios,
+      cambiosOtro: fd.get('cambiosOtro') || '',
+      inscribiria: fd.get('inscribiria') || '',
+      recomendacion: fd.get('recomendacion') || '',
+      mejoraria: fd.get('mejoraria') || ''
+    };
+  }
+  function saveDraft() { try { sessionStorage.setItem(draftKey, JSON.stringify(readSurvey())); } catch (e) {} }
+  function restoreDraft() {
+    var raw; try { raw = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch (e) { raw = null; }
+    if (!raw) return;
+    var f = $('#survey-form');
+    if (raw.curso) f.querySelector('[name="curso"]').value = raw.curso;
+    setRadio(f, 'satisfaccion', raw.satisfaccion);
+    setRadio(f, 'inscribiria', raw.inscribiria);
+    setRadio(f, 'recomendacion', raw.recomendacion);
+    (raw.cambios || []).forEach(function (c) { var n = f.querySelector('input[name="cambios"][value="' + cssEsc(c) + '"]'); if (n) n.checked = true; });
+    if (raw.cambiosOtro) f.querySelector('[name="cambiosOtro"]').value = raw.cambiosOtro;
+    if (raw.mejoraria) f.querySelector('[name="mejoraria"]').value = raw.mejoraria;
+    onSurveyInput();
+  }
+  function setRadio(f, name, val) { if (!val) return; var n = f.querySelector('input[name="' + name + '"][value="' + cssEsc(val) + '"]'); if (n) n.checked = true; }
+  function cssEsc(v) { return String(v).replace(/"/g, '\\"'); }
+
+  function updateProgress() {
+    var a = readSurvey();
+    var answered = [a.curso, a.satisfaccion, (a.cambios.length ? '1' : ''), a.inscribiria, a.recomendacion, a.mejoraria].filter(Boolean).length;
+    $('#survey-bar').style.width = Math.round(answered / 6 * 100) + '%';
+  }
+
+  function openSurvey() {
+    $('#survey-form').hidden = false; $('#survey-thanks').hidden = true;
+    openModal($('#survey-modal')); updateProgress();
+  }
+
+  function submitSurvey(e) {
+    e.preventDefault();
+    var f = $('#survey-form');
+    var a = readSurvey();
+    var ok = true;
+    toggleErr(f, 'satisfaccion', !a.satisfaccion); if (!a.satisfaccion) ok = false;
+    toggleErr(f, 'inscribiria', !a.inscribiria); if (!a.inscribiria) ok = false;
+    if (!ok) { var firstErr = f.querySelector('.field-error:not([hidden])'); if (firstErr) firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+
+    var btn = f.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Enviando…';
+    var payload = { edition: editionId, answers: {
+      curso: a.curso, satisfaccion: Number(a.satisfaccion), cambios: a.cambios,
+      cambiosOtro: a.cambiosOtro, inscribiria: a.inscribiria,
+      recomendacion: a.recomendacion === '' ? null : Number(a.recomendacion), mejoraria: a.mejoraria
+    } };
+    fetch('/api/survey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(payload) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) throw new Error('fail');
+        sessionStorage.setItem(doneKey, 'done'); sessionStorage.removeItem(draftKey);
+        $('#survey-form').hidden = true; $('#survey-thanks').hidden = false;
+        $('#survey-open').hidden = true; $('#survey-done-note').hidden = false;
+        $('#survey-bar').style.width = '100%';
+      })
+      .catch(function () { btn.disabled = false; btn.textContent = 'Enviar respuestas'; alert('No pudimos enviar la encuesta. Intenta de nuevo en un momento.'); });
+  }
+  function toggleErr(f, name, on) { var n = f.querySelector('[data-err="' + name + '"]'); if (n) n.hidden = !on; }
+
+  boot();
+})();

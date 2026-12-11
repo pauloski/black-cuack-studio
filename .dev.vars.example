@@ -25,3 +25,11 @@ CONTENTFUL_ENVIRONMENT="master"
 # Protege /api/admin/resync-stock. Inventa un valor largo y aleatorio.
 # En producción cárgalo en Cloudflare Pages > Settings > Variables como Secret.
 ADMIN_RESYNC_SECRET=""
+
+# --- Zona de familias (SECRETO) ---
+# Firma las cookies de sesión y es la LLAVE del hash de los códigos de acceso.
+# Genera uno largo y aleatorio:  openssl rand -hex 32
+# ¡OJO! Si lo cambias, invalidas TODAS las sesiones y TODOS los codeHash guardados
+# (tendrías que re-crear los códigos de cada edición con scripts/familias/edition.mjs).
+# En producción va en Cloudflare Pages > Settings > Variables como Secret.
+COOKIE_SECRET=""

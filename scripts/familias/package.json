@@ -1,0 +1,17 @@
+{
+  "name": "bqs-familias-tools",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Herramientas locales (NO se despliegan) para la Zona de familias: procesar media, administrar ediciones y exportar encuestas.",
+  "scripts": {
+    "procesar": "node prepare-familias.mjs",
+    "edition": "node edition.mjs",
+    "survey-export": "node survey-export.mjs",
+    "make-og": "node make-og.mjs"
+  },
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "sharp": "^0.33.5"
+  }
+}
