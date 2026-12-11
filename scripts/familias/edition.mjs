@@ -44,16 +44,19 @@ function prompt(q, flag) {
 }
 function closePrompt() { if (_rl) { _rl.close(); _rl = null; } }
 
+// IMPORTANTE: `--remote` es obligatorio. Sin él, `wrangler kv key` opera sobre
+// un almacenamiento LOCAL (miniflare) y los datos NUNCA llegan al namespace real
+// que leen las Pages Functions desplegadas. (Diagnóstico 2026-12-11.)
 function kvGet(key) {
-  const r = run('wrangler', ['kv', 'key', 'get', key, '--namespace-id', NS], { quiet: true, allowFail: true });
+  const r = run('wrangler', ['kv', 'key', 'get', key, '--namespace-id', NS, '--remote'], { quiet: true, allowFail: true });
   if (r.status !== 0) return null;
   try { return JSON.parse(r.stdout); } catch { return null; }
 }
 function kvPut(key, valObj) {
-  run('wrangler', ['kv', 'key', 'put', key, JSON.stringify(valObj), '--namespace-id', NS], { quiet: true });
+  run('wrangler', ['kv', 'key', 'put', key, JSON.stringify(valObj), '--namespace-id', NS, '--remote'], { quiet: true });
 }
 function kvListKeys() {
-  const r = run('wrangler', ['kv', 'key', 'list', '--namespace-id', NS], { quiet: true, allowFail: true });
+  const r = run('wrangler', ['kv', 'key', 'list', '--namespace-id', NS, '--remote'], { quiet: true, allowFail: true });
   if (r.status !== 0) return [];
   try { return JSON.parse(r.stdout).map((k) => k.name); } catch { return []; }
 }
