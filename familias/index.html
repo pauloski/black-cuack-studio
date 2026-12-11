@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/familias/app.css?v=1">
+<link rel="stylesheet" href="/familias/app.css?v=2">
 </head>
 <body>
 
@@ -25,6 +25,7 @@
     <img class="access-duck" src="/images/blacky-animakids-light.svg" alt="Blacky, la mascota de BlackQuack" width="150" height="150">
     <h1 id="access-title">Zona de familias</h1>
     <p id="access-sub" class="muted"></p>
+    <p id="access-note" class="access-note" hidden></p>
     <form id="access-form" novalidate>
       <label for="code">Código de acceso</label>
       <input id="code" name="code" type="text" inputmode="text" autocomplete="one-time-code"
@@ -50,11 +51,12 @@
 <div id="view-gallery" class="view" hidden>
   <header class="fam-header">
     <div class="wrap fam-header-in">
-      <img src="/images/blacky-animakids-light.svg" alt="" aria-hidden="true" width="44" height="44">
+      <img class="fam-logo" src="/images/blacky-animakids-light.svg" alt="" aria-hidden="true" width="72" height="72">
       <div>
         <p class="eyebrow">Zona de familias</p>
         <h1 id="gallery-title">Animakids</h1>
       </div>
+      <button id="logout-btn" class="logout-btn" type="button">Salir</button>
     </div>
   </header>
 
@@ -64,8 +66,11 @@
     <div class="review-in">
       <p class="review-title">¡Vamos por la Edición 2 de Animakids! 🎬</p>
       <p>Cuéntanos cómo fue la experiencia en Google. Tus palabras nos ayudarán a presentar Animakids al colegio y abrir una nueva edición en 2027.</p>
-      <a id="review-link" class="btn" target="_blank" rel="noopener noreferrer">Dejar mi opinión</a>
-      <p class="review-note muted">Será pública con tu nombre de cuenta de Google. Toma 1 minuto.</p>
+      <div class="review-actions">
+        <a id="review-link" class="btn" target="_blank" rel="noopener noreferrer">Dejar mi opinión</a>
+        <button id="review-survey" class="btn secondary" type="button">Responder encuesta</button>
+      </div>
+      <p class="review-note muted">La opinión en Google es pública con tu nombre; la encuesta es anónima. Cada una toma 1–2 minutos.</p>
     </div>
   </section>
 
@@ -98,7 +103,7 @@
 
   <footer class="fam-footer">
     <div class="wrap">
-      <p class="footer-care">Este material incluye a niños y niñas del taller. Por favor no lo compartas ni lo publiques en redes sin el permiso de sus familias.</p>
+      <p class="footer-care">Por favor no compartas este enlace ni el código de acceso. Es una página privada y no indexada: no aparece en buscadores.</p>
       <p><a id="footer-review" href="#" target="_blank" rel="noopener noreferrer" hidden>Dejar mi opinión en Google</a> · <a href="#" id="footer-survey">Responder encuesta</a> · <a href="mailto:contacto@blackquack.cl">contacto@blackquack.cl</a></p>
     </div>
   </footer>
@@ -166,6 +171,6 @@
   </div>
 </div>
 
-<script src="/familias/app.js?v=1"></script>
+<script src="/familias/app.js?v=2"></script>
 </body>
 </html>

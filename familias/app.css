@@ -57,10 +57,18 @@ h1,h2,h3{font-family:var(--font-title);letter-spacing:-.02em;line-height:1.15}
 /* ===================== GALERÍA ===================== */
 .fam-header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.95);
   backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
-.fam-header-in{display:flex;align-items:center;gap:12px;padding:12px 0}
+.fam-header-in{display:flex;align-items:center;gap:14px;padding:12px 0}
+.fam-logo{flex:none;width:72px;height:72px}
+@media(max-width:480px){.fam-logo{width:56px;height:56px}}
 .fam-header .eyebrow{font-family:var(--font-title);font-weight:700;font-size:.66rem;
   letter-spacing:.2em;text-transform:uppercase;color:var(--brand);margin:0}
 .fam-header h1{font-size:clamp(1.2rem,5vw,1.6rem)}
+.logout-btn{margin-left:auto;flex:none;background:#fff;color:var(--dark);border:1.5px solid var(--border);
+  border-radius:999px;padding:8px 16px;min-height:40px;font-family:var(--font-title);font-weight:600;
+  font-size:.9rem;cursor:pointer;transition:background .15s,border-color .15s}
+.logout-btn:hover{background:#fafafa;border-color:var(--dark)}
+.access-note{background:#fff3dc;border:1px solid #f0e2bd;border-radius:12px;padding:10px 14px;
+  margin:0 0 14px;color:#6b5e3a;font-size:.92rem}
 .fam-main{padding:8px 0 48px}
 .fam-section{margin-top:34px}
 .fam-section h2{font-size:clamp(1.3rem,5vw,1.8rem);margin-bottom:16px}
@@ -89,7 +97,7 @@ h1,h2,h3{font-family:var(--font-title);letter-spacing:-.02em;line-height:1.15}
 .review-banner{margin:16px auto 0;background:linear-gradient(135deg,#fff3dc,#fdf7e3);
   border:1px solid #f0e2bd;border-radius:16px;padding:18px 20px;position:relative}
 .review-title{font-family:var(--font-title);font-weight:700;font-size:1.1rem;margin-bottom:4px}
-.review-banner .btn{margin-top:12px}
+.review-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .review-note{margin-top:8px}
 .review-close{position:absolute;top:8px;right:10px;background:none;border:none;font-size:1.6rem;
   line-height:1;color:#998;cursor:pointer;width:40px;height:40px;border-radius:50%}

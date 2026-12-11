@@ -34,6 +34,13 @@
     if (edition) { title.textContent = 'Zona de familias'; sub.textContent = edition.title; }
     else { title.textContent = 'Ingresa a la zona de tu taller'; sub.textContent = 'Este espacio es solo para las familias del taller. Ingresa el código que te enviamos por WhatsApp.'; }
 
+    try {
+      if (new URLSearchParams(location.search).get('sesion') === 'inactividad') {
+        var note = $('#access-note');
+        if (note) { note.textContent = 'Tu sesión se cerró por inactividad. Ingresa el código para volver a entrar.'; note.hidden = false; }
+      }
+    } catch (e) {}
+
     var form = $('#access-form'), input = $('#code'), btn = $('#access-btn'), err = $('#access-error');
     input.focus();
     form.addEventListener('submit', function (e) {
@@ -58,6 +65,7 @@
   function initGallery() {
     $('#gallery-title').textContent = edition.title;
     document.title = 'Zona de familias · ' + edition.title + ' — BlackQuack';
+    setupSession();
     setupReviewBanner();
     setupModalInfra();
     fetch(mediaUrl('manifest.json'), { credentials: 'same-origin' })
@@ -66,6 +74,30 @@
       .catch(function () {
         $('#videos-grid').innerHTML = '<p class="muted">No pudimos cargar el material. Recarga la página o escríbenos a contacto@blackquack.cl.</p>';
       });
+  }
+
+  // --------------------------------------------------- Sesión (salir / inactividad)
+  var IDLE_MS = 30 * 60 * 1000;   // cierra la sesión tras 30 min sin actividad
+  var idleTimer = null, loggingOut = false;
+
+  function logout(reason) {
+    if (loggingOut) return;
+    loggingOut = true;
+    var body = editionId ? JSON.stringify({ edition: editionId }) : '{}';
+    var dest = '/familias/' + editionId + '/' + (reason === 'idle' ? '?sesion=inactividad' : '');
+    fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, credentials: 'same-origin' })
+      .catch(function () {})
+      .then(function () { window.location.href = dest; });
+  }
+
+  function setupSession() {
+    var btn = $('#logout-btn');
+    if (btn) btn.addEventListener('click', function () { logout('manual'); });
+    function resetIdle() { if (idleTimer) clearTimeout(idleTimer); idleTimer = setTimeout(function () { logout('idle'); }, IDLE_MS); }
+    ['mousedown', 'keydown', 'scroll', 'touchstart', 'click', 'mousemove'].forEach(function (ev) {
+      document.addEventListener(ev, resetIdle, { passive: true });
+    });
+    resetIdle();
   }
 
   function setupReviewBanner() {
@@ -229,6 +261,7 @@
     buildSurveyForm();
     $('#survey-open').addEventListener('click', openSurvey);
     $('#footer-survey').addEventListener('click', function (e) { e.preventDefault(); openSurvey(); });
+    var reviewSurvey = $('#review-survey'); if (reviewSurvey) reviewSurvey.addEventListener('click', openSurvey);
     $('#survey-back').addEventListener('click', function () { closeModal($('#survey-modal')); });
   }
 
