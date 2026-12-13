@@ -30,12 +30,24 @@ export async function onRequestPost(context) {
   // Validación de obligatorias.
   const satisfaccion = Number(a.satisfaccion);
   if (!(satisfaccion >= 1 && satisfaccion <= 5)) return json({ ok: false, error: 'satisfaccion' }, 400);
-  const inscribiria = str(a.inscribiria, 20);
-  if (!['Sí', 'Tal vez', 'No'].includes(inscribiria)) return json({ ok: false, error: 'inscribiria' }, 400);
 
-  // Opcionales (saneadas).
-  const cambiosAll = ['Paciencia', 'Creatividad', 'Trabajo en equipo', 'Confianza para mostrar su trabajo', 'Interés por crear en vez de solo ver pantallas', 'Otro'];
-  const cambios = Array.isArray(a.cambios) ? a.cambios.filter((c) => cambiosAll.includes(c)) : [];
+  // Habilidades: el padre/madre elige hasta 3. Whitelist = misma lista que familias/app.js (SKILLS).
+  const SKILLS = [
+    'Creatividad',
+    'Imaginación y contar historias',
+    'Trabajo en equipo',
+    'Paciencia y perseverancia',
+    'Concentración y foco',
+    'Confianza en sí mismo/a',
+    'Resolución de problemas',
+    'Crear con tecnología (no solo ver pantallas)',
+  ];
+  const habilidades = Array.isArray(a.habilidades)
+    ? [...new Set(a.habilidades.filter((h) => SKILLS.includes(h)))].slice(0, 3)
+    : [];
+  if (!habilidades.length) return json({ ok: false, error: 'habilidades' }, 400);
+
+  // Opcional (saneada).
   let recomendacion = null;
   if (a.recomendacion !== null && a.recomendacion !== undefined && a.recomendacion !== '') {
     const n = Number(a.recomendacion);
@@ -47,9 +59,7 @@ export async function onRequestPost(context) {
     submittedAt: new Date().toISOString(),
     curso: str(a.curso, 60) || null,
     satisfaccion,
-    cambios,
-    cambiosOtro: cambios.includes('Otro') ? (str(a.cambiosOtro, 200) || null) : null,
-    inscribiria,
+    habilidades,
     recomendacion,
     mejoraria: str(a.mejoraria, 1000) || null,
   };

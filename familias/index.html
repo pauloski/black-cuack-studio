@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/familias/app.css?v=3">
+<link rel="stylesheet" href="/familias/app.css?v=4">
 </head>
 <body>
 
@@ -75,14 +75,20 @@
   <!-- Banner de reseña (cerrable). Nunca bloquea ni condiciona descargas. -->
   <section id="review-banner" class="review-banner wrap" hidden>
     <button class="review-close" id="review-close" aria-label="Cerrar invitación">×</button>
-    <div class="review-in">
-      <p class="review-title">¡Vamos por la Edición 2 de Animakids! 🎬</p>
-      <p>Cuéntanos cómo fue la experiencia en Google. Tus palabras nos ayudarán a presentar Animakids al colegio y abrir una nueva edición en 2027.</p>
-      <div class="review-actions">
-        <a id="review-link" class="btn" target="_blank" rel="noopener noreferrer">Dejar mi opinión</a>
+    <div class="review-grid">
+      <div class="review-copy">
+        <p class="review-title">¡Vamos por la Edición 2 de Animakids!</p>
+        <p class="review-body">Cuéntanos cómo fue la experiencia en Google. Tus palabras nos ayudarán a presentar Animakids al colegio y abrir una nueva edición en 2027.</p>
+        <p class="review-note"><span class="review-i" aria-hidden="true">&#9432;</span> La opinión en Google es pública con tu nombre; la encuesta es anónima. Cada una toma 1–2 minutos.</p>
       </div>
-      <p class="review-alt"><button id="review-survey" class="textlink-btn" type="button">o responder una encuesta anónima</button></p>
-      <p class="review-note muted">La opinión en Google es pública con tu nombre; la encuesta es anónima. Cada una toma 1–2 minutos.</p>
+      <div class="review-actions">
+        <a id="review-link" class="btn review-google" target="_blank" rel="noopener noreferrer">
+          <span class="g-badge" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg></span>
+          <span>Dejar mi opinión</span>
+          <span class="review-arrow" aria-hidden="true">→</span>
+        </a>
+        <button id="review-survey" class="review-altlink" type="button">o responder una encuesta anónima <span aria-hidden="true">→</span></button>
+      </div>
     </div>
   </section>
 
@@ -99,7 +105,7 @@
         <span class="survey-icon" aria-hidden="true">📝</span>
         <div>
           <h2 id="h-survey">Ayúdanos a mejorar Animakids</h2>
-          <p>Tus respuestas nos ayudan a diseñar la próxima edición del taller y a mostrarle al colegio qué vivieron los niños y niñas este año. Son 6 preguntas, toma 2 minutos y es anónima.</p>
+          <p>Tus respuestas nos ayudan a diseñar la próxima edición del taller y a mostrarle al colegio qué vivieron los niños y niñas este año. Son 5 preguntas cortas, toma 2 minutos y es anónima.</p>
           <button class="btn secondary" id="survey-open">Responder encuesta</button>
           <p id="survey-done-note" class="muted" hidden>¡Gracias! Ya registramos tus respuestas. 💛</p>
         </div>
@@ -145,6 +151,7 @@
     <img id="lb-img" alt="">
     <figcaption class="lb-actions">
       <a id="lb-download" class="btn" download>Descargar foto</a>
+      <a id="lb-zip" class="btn secondary" download hidden>Descargar álbum (zip)</a>
     </figcaption>
   </figure>
 </div>
@@ -183,6 +190,6 @@
   </div>
 </div>
 
-<script src="/familias/app.js?v=3"></script>
+<script src="/familias/app.js?v=4"></script>
 </body>
 </html>

@@ -140,6 +140,7 @@
   }
 
   function renderAlbums(albums, allZip) {
+    ALL_ZIP = allZip || null;
     var grid = $('#albums-grid');
     if (!albums.length) { grid.innerHTML = '<p class="muted">Aún no hay fotos.</p>'; return; }
     grid.innerHTML = '';
@@ -168,12 +169,15 @@
   }
   function openModal(m) {
     m._lastFocus = document.activeElement;
+    // z-index incremental: un modal abierto sobre otro (p. ej. el lightbox sobre el álbum)
+    // queda siempre encima, sin depender del orden en el DOM.
+    m.style.zIndex = 100 + openStack.length * 10;
     m.hidden = false; document.body.classList.add('modal-open');
     openStack.push(m);
     var f = m.querySelector('.modal-close'); if (f) f.focus();
   }
   function closeModal(m) {
-    m.hidden = true;
+    m.hidden = true; m.style.zIndex = '';
     openStack = openStack.filter(function (x) { return x !== m; });
     if (!openStack.length) document.body.classList.remove('modal-open');
     if (m.id === 'video-modal') { var vid = $('#vm-video'); vid.pause(); vid.removeAttribute('src'); vid.load(); }
@@ -195,6 +199,7 @@
 
   // ----------------------------------------------------------------- Álbum + Lightbox
   var lb = { photos: [], i: 0, album: null };
+  var ALL_ZIP = null;   // zip global ("todas las fotos"), si el manifest lo trae
   function openAlbum(al, allZip) {
     var m = $('#album-modal');
     $('#am-title').textContent = al.title;
@@ -226,6 +231,14 @@
     img.src = mediaUrl(p.view);
     img.alt = 'Foto ' + (lb.i + 1) + ' de ' + lb.photos.length + (lb.album ? ' — ' + lb.album.title : '');
     $('#lb-download').href = mediaUrl(p.full, true);
+    // Descargar el álbum/zip completo también desde la foto individual.
+    var zipPath = (lb.album && lb.album.zip) || (ALL_ZIP && ALL_ZIP.path);
+    var zipLabel = (lb.album && lb.album.zipSizeLabel) || (ALL_ZIP && ALL_ZIP.sizeLabel);
+    var zbtn = $('#lb-zip');
+    if (zipPath) {
+      zbtn.hidden = false; zbtn.href = mediaUrl(zipPath, true);
+      zbtn.textContent = 'Descargar álbum (zip' + (zipLabel ? ', ' + zipLabel : '') + ')';
+    } else { zbtn.hidden = true; }
     $('#lb-prev').style.visibility = lb.photos.length > 1 ? 'visible' : 'hidden';
     $('#lb-next').style.visibility = lb.photos.length > 1 ? 'visible' : 'hidden';
   }
@@ -249,8 +262,20 @@
   })();
 
   // ----------------------------------------------------------------- Encuesta
-  var CHANGES = ['Paciencia', 'Creatividad', 'Trabajo en equipo', 'Confianza para mostrar su trabajo', 'Interés por crear en vez de solo ver pantallas', 'Otro'];
-  var SATIS = [['1', '😣', 'Muy insatisfecho/a'], ['2', '😕', 'Insatisfecho/a'], ['3', '😐', 'Neutral'], ['4', '🙂', 'Satisfecho/a'], ['5', '😄', 'Muy satisfecho/a']];
+  // Habilidades que el taller fomenta (el padre/madre elige hasta 3).
+  // Esta lista DEBE coincidir con la whitelist de functions/api/survey.js.
+  var SKILLS = [
+    ['Creatividad', '🎨'],
+    ['Imaginación y contar historias', '📖'],
+    ['Trabajo en equipo', '🤝'],
+    ['Paciencia y perseverancia', '🧩'],
+    ['Concentración y foco', '🎯'],
+    ['Confianza en sí mismo/a', '🌟'],
+    ['Resolución de problemas', '💡'],
+    ['Crear con tecnología (no solo ver pantallas)', '🎬']
+  ];
+  var SKILLS_MAX = 3;
+  var SATIS = [['1', '😣', 'Muy mal'], ['2', '🙁', 'Mal'], ['3', '😐', 'Normal'], ['4', '🙂', 'Bien'], ['5', '😄', '¡Genial!']];
   var draftKey, doneKey;
 
   function setupSurvey() {
@@ -270,68 +295,87 @@
     return '<option value="">—</option>' + cs.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
   }
 
+  function qHead(num, text, hint) {
+    return '<span class="q-num" aria-hidden="true">' + num + '</span>' +
+      '<span class="q-text">' + text + '</span>' +
+      (hint ? '<span class="q-hint">' + hint + '</span>' : '');
+  }
+
   function buildSurveyForm() {
     var f = $('#survey-form');
     var satis = SATIS.map(function (s) {
-      return '<label class="opt"><input type="radio" name="satisfaccion" value="' + s[0] + '"><span aria-hidden="true">' + s[1] + '</span><span>' + esc(s[2]) + '</span></label>';
+      return '<label class="opt satis"><input type="radio" name="satisfaccion" value="' + s[0] + '">' +
+        '<span class="satis-emoji" aria-hidden="true">' + s[1] + '</span>' +
+        '<span class="satis-label">' + esc(s[2]) + '</span></label>';
     }).join('');
-    var changes = CHANGES.map(function (c) {
-      return '<label class="opt"><input type="checkbox" name="cambios" value="' + esc(c) + '"><span>' + esc(c) + '</span></label>';
-    }).join('');
-    var inscribe = ['Sí', 'Tal vez', 'No'].map(function (o) {
-      return '<label class="opt"><input type="radio" name="inscribiria" value="' + o + '"><span>' + o + '</span></label>';
+    var skills = SKILLS.map(function (s) {
+      return '<label class="opt chip"><input type="checkbox" name="habilidades" value="' + esc(s[0]) + '">' +
+        '<span class="chip-emoji" aria-hidden="true">' + s[1] + '</span>' +
+        '<span class="chip-text">' + esc(s[0]) + '</span></label>';
     }).join('');
     var rec = '';
-    for (var n = 0; n <= 10; n++) rec += '<label class="opt scale"><input type="radio" name="recomendacion" value="' + n + '"><span>' + n + '</span></label>';
+    for (var n = 0; n <= 10; n++) {
+      rec += '<label class="opt nps" style="--h:' + Math.round(n / 10 * 125) + '">' +
+        '<input type="radio" name="recomendacion" value="' + n + '"><span>' + n + '</span></label>';
+    }
 
     f.innerHTML =
-      '<div class="q"><label class="q-label" for="q-curso">1. Curso de tu hijo/a</label>' +
-        '<select id="q-curso" name="curso">' + courseOptions() + '</select></div>' +
+      '<p class="survey-intro">Es anónima y dura 2 minutos. Solo la <strong>pregunta 2</strong> y la <strong>3</strong> son necesarias. 💛</p>' +
 
-      '<fieldset class="q"><legend class="q-label">2. Satisfacción general con el taller <span class="req">*</span></legend>' +
-        '<div class="opt-row" style="flex-direction:column">' + satis + '</div>' +
-        '<p class="field-error" data-err="satisfaccion" hidden>Por favor elige una opción.</p></fieldset>' +
+      '<fieldset class="q"><legend class="q-label">' + qHead(1, 'Curso de tu hijo/a') + '</legend>' +
+        '<select id="q-curso" name="curso" aria-label="Curso de tu hijo/a">' + courseOptions() + '</select></fieldset>' +
 
-      '<fieldset class="q"><legend class="q-label">3. ¿Qué cambios notaste en tu hijo/a?</legend>' +
-        '<p class="q-help">Puedes marcar varias.</p>' +
-        '<div class="opt-row" style="flex-direction:column">' + changes + '</div>' +
-        '<div id="q-cambios-otro" hidden><label class="sr-text" for="cambios-otro">¿Cuál otro cambio?</label>' +
-        '<textarea id="cambios-otro" name="cambiosOtro" maxlength="200" placeholder="Cuéntanos cuál"></textarea></div></fieldset>' +
+      '<fieldset class="q"><legend class="q-label">' + qHead(2, '¿Cómo lo pasaron en el taller?', 'Tu impresión general. <span class="req">*</span>') + '</legend>' +
+        '<div class="satis-row">' + satis + '</div>' +
+        '<p class="field-error" data-err="satisfaccion" hidden>Elige una carita para seguir.</p></fieldset>' +
 
-      '<fieldset class="q"><legend class="q-label">4. ¿Lo inscribirías en una segunda edición? <span class="req">*</span></legend>' +
-        '<div class="opt-row">' + inscribe + '</div>' +
-        '<p class="field-error" data-err="inscribiria" hidden>Por favor elige una opción.</p></fieldset>' +
+      '<fieldset class="q"><legend class="q-label">' + qHead(3, '¿Qué habilidades crees que el taller fomentó más?', 'Elige hasta <strong>3</strong>, las más importantes. <span class="req">*</span>') + '</legend>' +
+        '<div class="chip-row" id="skills-row">' + skills + '</div>' +
+        '<p class="chip-counter" id="skills-counter" aria-live="polite"></p>' +
+        '<p class="field-error" data-err="habilidades" hidden>Elige al menos una habilidad.</p></fieldset>' +
 
-      '<fieldset class="q"><legend class="q-label">5. ¿Qué tan probable es que recomiendes el taller a otra familia?</legend>' +
-        '<div class="opt-row">' + rec + '</div>' +
-        '<div class="scale-ends"><span>0 · Nada probable</span><span>Muy probable · 10</span></div></fieldset>' +
+      '<fieldset class="q"><legend class="q-label">' + qHead(4, '¿Recomendarías el taller a otra familia?', 'Del 0 al 10.') + '</legend>' +
+        '<div class="nps-row">' + rec + '</div>' +
+        '<div class="scale-ends"><span>😕 Para nada</span><span>¡Feliz! 🤩</span></div></fieldset>' +
 
-      '<div class="q"><label class="q-label" for="q-mejoraria">6. ¿Qué mejorarías?</label>' +
-        '<textarea id="q-mejoraria" name="mejoraria" maxlength="1000" placeholder="Opcional, hasta 1000 caracteres"></textarea></div>' +
+      '<fieldset class="q"><legend class="q-label">' + qHead(5, '¿Hay algo que mejorarías?', 'Opcional, lo que quieras contarnos.') + '</legend>' +
+        '<textarea id="q-mejoraria" name="mejoraria" maxlength="1000" placeholder="Escribe aquí (opcional)…"></textarea></fieldset>' +
 
-      '<div class="survey-actions"><button class="btn block" type="submit">Enviar respuestas</button></div>';
+      '<div class="survey-actions"><button class="btn block" type="submit">Enviar respuestas</button>' +
+        '<p class="survey-fineprint muted">No guardamos tu nombre ni datos del niño/a.</p></div>';
 
     restoreDraft();
     f.addEventListener('input', onSurveyInput);
     f.addEventListener('submit', submitSurvey);
+    enforceSkillLimit();
   }
 
-  function onSurveyInput() {
-    var otro = $('#survey-form').querySelector('input[name="cambios"][value="Otro"]');
-    $('#q-cambios-otro').hidden = !(otro && otro.checked);
-    saveDraft(); updateProgress();
+  // Limita a SKILLS_MAX la cantidad de habilidades marcadas y actualiza el contador.
+  function enforceSkillLimit() {
+    var boxes = $('#survey-form').querySelectorAll('input[name="habilidades"]');
+    var checked = 0;
+    Array.prototype.forEach.call(boxes, function (b) { if (b.checked) checked++; });
+    var atMax = checked >= SKILLS_MAX;
+    Array.prototype.forEach.call(boxes, function (b) {
+      b.disabled = atMax && !b.checked;
+      b.closest('.chip').classList.toggle('is-disabled', b.disabled);
+    });
+    var counter = $('#skills-counter');
+    if (counter) {
+      counter.textContent = checked ? checked + ' de ' + SKILLS_MAX + ' elegidas' + (atMax ? ' · ¡listo!' : '') : 'Puedes elegir hasta ' + SKILLS_MAX;
+      counter.classList.toggle('is-full', atMax);
+    }
   }
+
+  function onSurveyInput() { enforceSkillLimit(); saveDraft(); updateProgress(); }
 
   function readSurvey() {
     var f = $('#survey-form');
     var fd = new FormData(f);
-    var cambios = fd.getAll('cambios');
     return {
       curso: fd.get('curso') || '',
       satisfaccion: fd.get('satisfaccion') || '',
-      cambios: cambios,
-      cambiosOtro: fd.get('cambiosOtro') || '',
-      inscribiria: fd.get('inscribiria') || '',
+      habilidades: fd.getAll('habilidades'),
       recomendacion: fd.get('recomendacion') || '',
       mejoraria: fd.get('mejoraria') || ''
     };
@@ -343,20 +387,19 @@
     var f = $('#survey-form');
     if (raw.curso) f.querySelector('[name="curso"]').value = raw.curso;
     setRadio(f, 'satisfaccion', raw.satisfaccion);
-    setRadio(f, 'inscribiria', raw.inscribiria);
     setRadio(f, 'recomendacion', raw.recomendacion);
-    (raw.cambios || []).forEach(function (c) { var n = f.querySelector('input[name="cambios"][value="' + cssEsc(c) + '"]'); if (n) n.checked = true; });
-    if (raw.cambiosOtro) f.querySelector('[name="cambiosOtro"]').value = raw.cambiosOtro;
+    (raw.habilidades || []).slice(0, SKILLS_MAX).forEach(function (c) {
+      var n = f.querySelector('input[name="habilidades"][value="' + cssEsc(c) + '"]'); if (n) n.checked = true;
+    });
     if (raw.mejoraria) f.querySelector('[name="mejoraria"]').value = raw.mejoraria;
-    onSurveyInput();
   }
-  function setRadio(f, name, val) { if (!val) return; var n = f.querySelector('input[name="' + name + '"][value="' + cssEsc(val) + '"]'); if (n) n.checked = true; }
+  function setRadio(f, name, val) { if (!val && val !== 0) return; var n = f.querySelector('input[name="' + name + '"][value="' + cssEsc(val) + '"]'); if (n) n.checked = true; }
   function cssEsc(v) { return String(v).replace(/"/g, '\\"'); }
 
   function updateProgress() {
     var a = readSurvey();
-    var answered = [a.curso, a.satisfaccion, (a.cambios.length ? '1' : ''), a.inscribiria, a.recomendacion, a.mejoraria].filter(Boolean).length;
-    $('#survey-bar').style.width = Math.round(answered / 6 * 100) + '%';
+    var answered = [a.curso, a.satisfaccion, (a.habilidades.length ? '1' : ''), a.recomendacion, a.mejoraria].filter(Boolean).length;
+    $('#survey-bar').style.width = Math.round(answered / 5 * 100) + '%';
   }
 
   function openSurvey() {
@@ -370,13 +413,13 @@
     var a = readSurvey();
     var ok = true;
     toggleErr(f, 'satisfaccion', !a.satisfaccion); if (!a.satisfaccion) ok = false;
-    toggleErr(f, 'inscribiria', !a.inscribiria); if (!a.inscribiria) ok = false;
+    toggleErr(f, 'habilidades', !a.habilidades.length); if (!a.habilidades.length) ok = false;
     if (!ok) { var firstErr = f.querySelector('.field-error:not([hidden])'); if (firstErr) firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
 
     var btn = f.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Enviando…';
     var payload = { edition: editionId, answers: {
-      curso: a.curso, satisfaccion: Number(a.satisfaccion), cambios: a.cambios,
-      cambiosOtro: a.cambiosOtro, inscribiria: a.inscribiria,
+      curso: a.curso, satisfaccion: Number(a.satisfaccion),
+      habilidades: a.habilidades.slice(0, SKILLS_MAX),
       recomendacion: a.recomendacion === '' ? null : Number(a.recomendacion), mejoraria: a.mejoraria
     } };
     fetch('/api/survey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(payload) })

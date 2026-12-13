@@ -37,7 +37,7 @@ const csvEsc = (v) => {
   const s = Array.isArray(v) ? v.join(' | ') : (v == null ? '' : String(v));
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
-const cols = ['submittedAt', 'curso', 'satisfaccion', 'cambios', 'cambiosOtro', 'inscribiria', 'recomendacion', 'mejoraria'];
+const cols = ['submittedAt', 'curso', 'satisfaccion', 'habilidades', 'recomendacion', 'mejoraria'];
 const header = cols.join(',');
 const lines = rows.map((r) => cols.map((c) => csvEsc(r[c])).join(','));
 fs.writeFileSync(path.join(OUT, 'respuestas.csv'), [header, ...lines].join('\n') + '\n');
