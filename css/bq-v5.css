@@ -1108,6 +1108,67 @@ section[id]{scroll-margin-top:90px}
 .store-banner-sub{color:rgba(255,255,255,.9);max-width:44ch;line-height:1.6;margin-bottom:24px}
 
 /* ============================================================
+   FIDA 2026 — participación de clase mundial (UV Valparaíso)
+   ============================================================ */
+.fida{position:relative;overflow:hidden;background:#141414;color:#fff;padding:clamp(60px,8vw,112px) 0}
+.fida-bg{position:absolute;inset:0;z-index:0}
+.fida-bg img{width:100%;height:100%;object-fit:cover;filter:grayscale(.35)}
+.fida-scrim{position:absolute;inset:0;background:linear-gradient(100deg,rgba(14,14,14,.97) 0%,rgba(14,14,14,.86) 42%,rgba(14,14,14,.58) 72%,rgba(20,20,20,.5) 100%)}
+.fida-inner{position:relative;z-index:1;display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(28px,5vw,64px);align-items:center}
+.fida-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-family:var(--font-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:18px}
+.fida-tag{background:var(--color-brand);color:#fff;font-weight:700;padding:5px 12px;border-radius:100px;letter-spacing:.1em}
+.fida-title{font-family:var(--font-display);font-size:clamp(2.5rem,6vw,4.8rem);line-height:.9;text-transform:uppercase;letter-spacing:-.01em;margin:0 0 20px}
+.fida-title span{color:var(--color-brand)}
+.fida-lead{font-size:clamp(1rem,1.3vw,1.16rem);line-height:1.62;color:rgba(255,255,255,.88);max-width:50ch;margin:0 0 26px}
+.fida-lead strong{color:var(--color-accent);font-weight:700}
+.fida-quote{margin:0 0 28px;padding:6px 0 6px 24px;border-left:3px solid var(--color-brand)}
+.fida-quote blockquote{margin:0;font-family:var(--font-title);font-size:clamp(1.1rem,1.8vw,1.45rem);line-height:1.42;font-style:italic;color:#fff}
+.fida-quote figcaption{margin-top:12px;font-family:var(--font-mono);font-size:.76rem;letter-spacing:.12em;text-transform:uppercase;color:var(--color-accent)}
+.fida-foot{display:flex;flex-wrap:wrap;align-items:center;gap:20px}
+.fida-logos{display:inline-flex;align-items:center;gap:16px;background:#fff;padding:12px 18px;border-radius:12px}
+.fida-logos img{height:40px;width:auto;display:block}
+.fida .btn.secondary{--_bg:rgba(255,255,255,.08);--_fg:#fff;--_bd:rgba(255,255,255,.45);backdrop-filter:blur(4px)}
+.fida .btn.secondary:hover{filter:none;background:rgba(255,255,255,.2)}
+.fida-media{position:relative;min-height:clamp(360px,36vw,470px)}
+.fida-poster{position:absolute;top:0;right:4%;width:60%;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.55);transform:rotate(-3deg)}
+.fida-photo{position:absolute;bottom:0;left:0;width:56%;border-radius:12px;border:5px solid #fff;box-shadow:0 20px 48px rgba(0,0,0,.5);transform:rotate(3deg)}
+@media(max-width:860px){
+  .fida-inner{grid-template-columns:1fr}
+  .fida-media{order:-1;min-height:0;display:flex;justify-content:center;align-items:flex-end;gap:14px;margin-bottom:22px}
+  .fida-poster,.fida-photo{position:static;width:44%;transform:none}
+  .fida-poster{transform:rotate(-2deg)}.fida-photo{transform:rotate(2deg);border-width:4px}
+}
+
+/* ============================================================
+   TALLERES ANIMAKIDS — ediciones (enlace a zona de familias)
+   ============================================================ */
+.animakids{background:var(--surface-soft)}
+.ed-head{max-width:640px;margin-bottom:clamp(26px,4vw,42px)}
+.ed-eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-weight:700;font-size:.74rem;letter-spacing:.18em;text-transform:uppercase;color:var(--color-brand);margin-bottom:12px}
+.ed-eyebrow svg{width:15px;height:15px}
+.ed-title{font-family:var(--font-display);font-size:clamp(2rem,4.6vw,3.3rem);line-height:.95;text-transform:uppercase;letter-spacing:-.01em;margin:0 0 12px;color:#1c1c1c}
+.ed-title span{color:var(--color-brand)}
+.ed-sub{color:#555;font-size:1.04rem;line-height:1.6;max-width:54ch}
+.ed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:20px}
+.ed-card{display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:var(--shadow-soft);transition:var(--transition-smooth);border:1px solid var(--border-soft)}
+.ed-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-hover)}
+.ed-card-media{position:relative;aspect-ratio:4/3;overflow:hidden;background:#222}
+.ed-card-media img{width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+.ed-card:hover .ed-card-media img{transform:scale(1.06)}
+.ed-year{position:absolute;top:12px;left:12px;background:var(--color-brand);color:#fff;font-family:var(--font-display);font-size:.88rem;padding:5px 13px;border-radius:100px;letter-spacing:.02em}
+.ed-card-body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:6px;flex:1}
+.ed-card-body h3{font-family:var(--font-title);font-weight:700;font-size:1.14rem;color:#1c1c1c;margin:0;line-height:1.2}
+.ed-loc{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:#8a8a8a}
+.ed-go{margin-top:auto;padding-top:14px;display:inline-flex;align-items:center;gap:7px;font-family:var(--font-title);font-weight:700;font-size:.9rem;color:var(--color-brand)}
+.ed-go svg{width:17px;height:17px;transition:transform .25s ease}
+.ed-card:hover .ed-go svg{transform:translateX(4px)}
+.ed-card--soon{border-style:dashed;border-color:#d0d0d0;background:transparent;box-shadow:none}
+.ed-card--soon:hover{transform:translateY(-4px);box-shadow:var(--shadow-soft)}
+.ed-card--soon .ed-card-media{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#ececec 0 12px,#f5f5f5 12px 24px)}
+.ed-soon-badge{font-family:var(--font-mono);font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:#9a9a9a;border:1px solid #cfcfcf;padding:6px 14px;border-radius:100px;background:#fff}
+.ed-card--soon .ed-go{color:#777}
+
+/* ============================================================
    SHOWCASE: video que se encoge a una grilla bento al scrollear
    ============================================================ */
 .showcase{position:relative;height:250vh;background:var(--color-dark)}
