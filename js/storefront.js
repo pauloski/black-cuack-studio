@@ -1076,7 +1076,7 @@ loadProducts().then(()=>{
       bento.style.transform='none';
       for(let i=0;i<cells.length;i++) cells[i].style.transform='none';
       if(cue) cue.style.opacity='0';
-      if(overlay){ overlay.style.opacity='1'; overlay.style.pointerEvents=''; }
+      if(overlay){ overlay.style.opacity='1'; overlay.style.pointerEvents=''; overlay.style.visibility=''; }
       return;
     }
     const rect=section.getBoundingClientRect();
@@ -1094,7 +1094,11 @@ loadProducts().then(()=>{
     }
     if(cue) cue.style.opacity=Math.max(0,1-p*4).toFixed(2);
     // el texto sobre el video se desvanece gradualmente en la 1ª parte del scroll
-    if(overlay){ const o=Math.max(0,1-p*2.4); overlay.style.opacity=o.toFixed(2); overlay.style.pointerEvents=o<0.1?'none':''; }
+    // Al desvanecerse, el overlay debe salir del hit-testing: pointer-events:none no basta
+    // porque .showcase-overlay .wrap lo reactiva (pointer-events:auto) y su texto/botones
+    // tapaban el video y las celdas centrales, bloqueando el hover-a-color. visibility:hidden
+    // saca todo el subárbol del hit-testing.
+    if(overlay){ const o=Math.max(0,1-p*2.4); const off=o<0.1; overlay.style.opacity=o.toFixed(2); overlay.style.pointerEvents=off?'none':''; overlay.style.visibility=off?'hidden':''; }
   }
   function onScroll(){ if(!ticking){ ticking=true; requestAnimationFrame(render); } }
 
