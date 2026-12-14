@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/familias/app.css?v=4">
+<link rel="stylesheet" href="/familias/app.css?v=6">
 </head>
 <body>
 
@@ -77,9 +77,9 @@
     <button class="review-close" id="review-close" aria-label="Cerrar invitación">×</button>
     <div class="review-grid">
       <div class="review-copy">
-        <p class="review-title">¡Vamos por la Edición 2 de Animakids!</p>
-        <p class="review-body">Cuéntanos cómo fue la experiencia en Google. Tus palabras nos ayudarán a presentar Animakids al colegio y abrir una nueva edición en 2027.</p>
-        <p class="review-note"><span class="review-i" aria-hidden="true">&#9432;</span> La opinión en Google es pública con tu nombre; la encuesta es anónima. Cada una toma 1–2 minutos.</p>
+        <p class="review-title">¡Vamos por una segunda edición!</p>
+        <p class="review-body">¿Te gustó la experiencia Animakids? Nos encantaría conocer tu opinión en Google. Tu reseña nos ayudará a compartir lo que hacemos con el colegio y a impulsar una nueva edición del taller en 2027. ¡Gracias por ser parte de Animakids!</p>
+        <p class="review-note"><span class="review-i" aria-hidden="true">&#9432;</span> Es muy fácil: toma solo 1–2 minutos y tu opinión será pública junto a tu nombre.</p>
       </div>
       <div class="review-actions">
         <a id="review-link" class="btn review-google" target="_blank" rel="noopener noreferrer">
@@ -87,7 +87,6 @@
           <span>Dejar mi opinión</span>
           <span class="review-arrow" aria-hidden="true">→</span>
         </a>
-        <button id="review-survey" class="review-altlink" type="button">o responder una encuesta anónima <span aria-hidden="true">→</span></button>
       </div>
     </div>
   </section>
@@ -102,10 +101,9 @@
     <!-- ENCUESTA (acción secundaria) -->
     <section id="survey-block" class="survey-block" aria-labelledby="h-survey" hidden>
       <div class="survey-card">
-        <span class="survey-icon" aria-hidden="true">📝</span>
         <div>
           <h2 id="h-survey">Ayúdanos a mejorar Animakids</h2>
-          <p>Tus respuestas nos ayudan a diseñar la próxima edición del taller y a mostrarle al colegio qué vivieron los niños y niñas este año. Son 5 preguntas cortas, toma 2 minutos y es anónima.</p>
+          <p><strong>Respóndela junto a tu hijo o hija.</strong> Sus respuestas nos ayudan a diseñar la próxima edición del taller y a mostrarle al colegio qué vivieron los niños y niñas este año. Son 6 preguntas cortas, toma no más de 3 minutos y es anónima.</p>
           <button class="btn secondary" id="survey-open">Responder encuesta</button>
           <p id="survey-done-note" class="muted" hidden>¡Gracias! Ya registramos tus respuestas. 💛</p>
         </div>
@@ -176,7 +174,10 @@
   <div class="modal-backdrop" data-close></div>
   <div class="modal-box survey-sheet">
     <div class="survey-topbar">
-      <h3 id="sm-title">Encuesta Animakids</h3>
+      <div class="survey-topbar-text">
+        <h3 id="sm-title">Encuesta Animakids</h3>
+        <p class="survey-subtitle">Respóndela junto a tu hijo o hija: sus opiniones son muy importantes para nosotros.</p>
+      </div>
       <button class="modal-close" data-close aria-label="Cerrar (se guarda lo escrito)">×</button>
     </div>
     <div class="survey-progress" aria-hidden="true"><span id="survey-bar"></span></div>
@@ -190,6 +191,6 @@
   </div>
 </div>
 
-<script src="/familias/app.js?v=4"></script>
+<script src="/familias/app.js?v=6"></script>
 </body>
 </html>
