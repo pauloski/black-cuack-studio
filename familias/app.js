@@ -290,9 +290,11 @@
     $('#survey-back').addEventListener('click', function () { closeModal($('#survey-modal')); });
   }
 
+  // Talleres de esta edición. Lista fija (reemplaza a los cursos por nivel);
+  // es la fuente de verdad aquí, no `edition.courses` del KV.
+  var TALLERES = ['Taller 2 - Pewén', 'Taller 2 - Antillanca', 'Taller 3 - Coyam', 'Taller 3 - Antumapu'];
   function courseOptions() {
-    var cs = (edition.courses && edition.courses.length) ? edition.courses : ['3° básico', '4° básico', '5° básico', '6° básico', 'Otro'];
-    return '<option value="">—</option>' + cs.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+    return '<option value="">—</option>' + TALLERES.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
   }
 
   function qHead(num, text, hint) {
@@ -320,10 +322,10 @@
     }
 
     f.innerHTML =
-      '<p class="survey-intro">Es anónima y dura 2 minutos. Solo la <strong>pregunta 2</strong> y la <strong>3</strong> son necesarias. 💛</p>' +
+      '<p class="survey-intro">Son 6 preguntas y toma no más de 3 minutos. Es anónima. 💛</p>' +
 
-      '<fieldset class="q"><legend class="q-label">' + qHead(1, 'Curso de tu hijo/a') + '</legend>' +
-        '<select id="q-curso" name="curso" aria-label="Curso de tu hijo/a">' + courseOptions() + '</select></fieldset>' +
+      '<fieldset class="q"><legend class="q-label">' + qHead(1, 'Taller de tu hijo/a') + '</legend>' +
+        '<select id="q-curso" name="curso" aria-label="Taller de tu hijo/a">' + courseOptions() + '</select></fieldset>' +
 
       '<fieldset class="q"><legend class="q-label">' + qHead(2, '¿Cómo lo pasaron en el taller?', 'Tu impresión general. <span class="req">*</span>') + '</legend>' +
         '<div class="satis-row">' + satis + '</div>' +
@@ -338,7 +340,10 @@
         '<div class="nps-row">' + rec + '</div>' +
         '<div class="scale-ends"><span>😕 Para nada</span><span>¡Feliz! 🤩</span></div></fieldset>' +
 
-      '<fieldset class="q"><legend class="q-label">' + qHead(5, '¿Hay algo que mejorarías?', 'Opcional, lo que quieras contarnos.') + '</legend>' +
+      '<fieldset class="q"><legend class="q-label">' + qHead(5, '¿Quisieras destacar o explicar lo que más te gustó del taller?', 'Opcional, lo que quieras contarnos.') + '</legend>' +
+        '<textarea id="q-destacado" name="destacado" maxlength="1000" placeholder="Escribe aquí (opcional)…"></textarea></fieldset>' +
+
+      '<fieldset class="q"><legend class="q-label">' + qHead(6, '¿Qué mejorarías del taller?', 'Opcional, lo que quieras contarnos.') + '</legend>' +
         '<textarea id="q-mejoraria" name="mejoraria" maxlength="1000" placeholder="Escribe aquí (opcional)…"></textarea></fieldset>' +
 
       '<div class="survey-actions"><button class="btn block" type="submit">Enviar respuestas</button>' +
@@ -377,6 +382,7 @@
       satisfaccion: fd.get('satisfaccion') || '',
       habilidades: fd.getAll('habilidades'),
       recomendacion: fd.get('recomendacion') || '',
+      destacado: fd.get('destacado') || '',
       mejoraria: fd.get('mejoraria') || ''
     };
   }
@@ -391,6 +397,7 @@
     (raw.habilidades || []).slice(0, SKILLS_MAX).forEach(function (c) {
       var n = f.querySelector('input[name="habilidades"][value="' + cssEsc(c) + '"]'); if (n) n.checked = true;
     });
+    if (raw.destacado) f.querySelector('[name="destacado"]').value = raw.destacado;
     if (raw.mejoraria) f.querySelector('[name="mejoraria"]').value = raw.mejoraria;
   }
   function setRadio(f, name, val) { if (!val && val !== 0) return; var n = f.querySelector('input[name="' + name + '"][value="' + cssEsc(val) + '"]'); if (n) n.checked = true; }
@@ -398,8 +405,8 @@
 
   function updateProgress() {
     var a = readSurvey();
-    var answered = [a.curso, a.satisfaccion, (a.habilidades.length ? '1' : ''), a.recomendacion, a.mejoraria].filter(Boolean).length;
-    $('#survey-bar').style.width = Math.round(answered / 5 * 100) + '%';
+    var answered = [a.curso, a.satisfaccion, (a.habilidades.length ? '1' : ''), a.recomendacion, a.destacado, a.mejoraria].filter(Boolean).length;
+    $('#survey-bar').style.width = Math.round(answered / 6 * 100) + '%';
   }
 
   function openSurvey() {
@@ -420,7 +427,8 @@
     var payload = { edition: editionId, answers: {
       curso: a.curso, satisfaccion: Number(a.satisfaccion),
       habilidades: a.habilidades.slice(0, SKILLS_MAX),
-      recomendacion: a.recomendacion === '' ? null : Number(a.recomendacion), mejoraria: a.mejoraria
+      recomendacion: a.recomendacion === '' ? null : Number(a.recomendacion),
+      destacado: a.destacado, mejoraria: a.mejoraria
     } };
     fetch('/api/survey', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(payload) })
       .then(function (r) { return r.json(); })

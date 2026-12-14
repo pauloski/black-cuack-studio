@@ -61,6 +61,7 @@ export async function onRequestPost(context) {
     satisfaccion,
     habilidades,
     recomendacion,
+    destacado: str(a.destacado, 1000) || null,
     mejoraria: str(a.mejoraria, 1000) || null,
   };
 
