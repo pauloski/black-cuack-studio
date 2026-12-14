@@ -69,5 +69,23 @@ export async function onRequestPost(context) {
   const key = `${editionId}/survey/${record.submittedAt.replace(/[:.]/g, '-')}-${rand}.json`;
   await env.BUCKET.put(key, JSON.stringify(record), { httpMetadata: { contentType: 'application/json' } });
 
+  // Espejo opcional a Google Sheets (best-effort): R2 es la fuente de verdad, así
+  // que esto NO bloquea ni puede romper la respuesta. Si falla, la respuesta ya
+  // quedó en R2 y el export por CSV sigue funcionando. Se activa solo si está
+  // configurada la variable SHEETS_WEBHOOK_URL (un Web App de Google Apps Script).
+  if (env.SHEETS_WEBHOOK_URL) {
+    context.waitUntil(appendToSheet(env, record).catch(() => {}));
+  }
+
   return json({ ok: true });
+}
+
+// Envía la respuesta a un Web App de Google Apps Script que agrega una fila al
+// Sheet. El secreto compartido (opcional) evita que cualquiera escriba en la hoja.
+async function appendToSheet(env, record) {
+  await fetch(env.SHEETS_WEBHOOK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ secret: env.SHEETS_WEBHOOK_SECRET || '', record }),
+  });
 }

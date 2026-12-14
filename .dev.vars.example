@@ -33,3 +33,14 @@ ADMIN_RESYNC_SECRET=""
 # (tendrías que re-crear los códigos de cada edición con scripts/familias/edition.mjs).
 # En producción va en Cloudflare Pages > Settings > Variables como Secret.
 COOKIE_SECRET=""
+
+# --- Espejo de la encuesta a Google Sheets (OPCIONAL) ---
+# Si se definen, cada respuesta de la encuesta se agrega también a una hoja de
+# Google (además de R2, que es la fuente de verdad). Si se dejan vacías, no pasa
+# nada: la encuesta sigue guardándose solo en R2.
+# Setup: ver scripts/familias/google-sheet-apps-script.gs
+#   SHEETS_WEBHOOK_URL    = URL /exec del Web App de Apps Script
+#   SHEETS_WEBHOOK_SECRET = el mismo secreto que pusiste dentro del Apps Script
+# En producción van en Cloudflare Pages > Settings > Variables como Secret.
+SHEETS_WEBHOOK_URL=""
+SHEETS_WEBHOOK_SECRET=""
