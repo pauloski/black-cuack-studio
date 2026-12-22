@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Cobros · Panel interno · Animakids</title>
+  <style>
+    :root {
+      --bg: #0f1117; --card: #171a23; --line: #272b38; --fg: #f3f4f6; --muted: #9aa3b2;
+      --brand: #ffcc3f; --brand-ink: #2a2300; --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 24px 16px 60px; }
+    h1 { font-size: 22px; margin: 0 0 2px; }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+    .gate { max-width: 360px; margin: 10vh auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px; }
+    input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0d0f15; color: var(--fg); font-size: 15px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 5px; }
+    button { border: 0; border-radius: 10px; padding: 11px 14px; font-size: 14px; font-weight: 700; background: var(--brand); color: var(--brand-ink); cursor: pointer; }
+    button.ghost { background: transparent; border: 1px solid var(--line); color: var(--fg); font-weight: 600; }
+    button.sm { padding: 7px 10px; font-size: 13px; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0 22px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .kpi .n { font-size: 24px; font-weight: 800; }
+    .kpi .l { color: var(--muted); font-size: 13px; }
+    .kpi.ok .n { color: var(--ok); } .kpi.warn .n { color: var(--warn); }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+    .bar > div { flex: 0 0 auto; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+    tr:last-child td { border-bottom: 0; }
+    .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+    .pill.ok { background: rgba(52,211,153,.16); color: var(--ok); }
+    .pill.pend { background: rgba(251,191,36,.16); color: var(--warn); }
+    .pill.over { background: rgba(248,113,113,.16); color: var(--bad); }
+    .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .muted { color: var(--muted); }
+    .right { text-align: right; }
+    details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 22px; }
+    summary { cursor: pointer; font-weight: 700; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .err { color: var(--bad); font-size: 13px; min-height: 18px; }
+    .ok-msg { color: var(--ok); font-size: 13px; min-height: 18px; }
+    @media (max-width: 640px) { .kpis { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } th.hide, td.hide { display: none; } }
+  </style>
+</head>
+<body>
+  <!-- Puerta de acceso -->
+  <section class="gate" id="gate">
+    <h1>Panel de cobros</h1>
+    <p class="sub">Acceso interno · Taller Animakids</p>
+    <label>Clave de administración</label>
+    <input id="secret" type="password" placeholder="x-admin-secret" autocomplete="current-password" />
+    <p class="err" id="gateErr"></p>
+    <button id="enter" style="width:100%">Entrar</button>
+  </section>
+
+  <!-- Panel -->
+  <main class="wrap" id="panel" hidden>
+    <div class="bar" style="justify-content:space-between">
+      <div><h1>Cobros mensuales</h1><p class="sub">Taller Animakids · monitoreo interno</p></div>
+      <div><button class="ghost sm" id="logout">Salir</button></div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi ok"><div class="n" id="kAcum">—</div><div class="l">Acumulado pagado</div></div>
+      <div class="kpi warn"><div class="n" id="kPend">—</div><div class="l">Pendiente por cobrar</div></div>
+      <div class="kpi"><div class="n" id="kN">—</div><div class="l">Cobros totales</div></div>
+    </div>
+
+    <div class="bar">
+      <div>
+        <label>Mes</label>
+        <select id="periodo"></select>
+      </div>
+      <div>
+        <label>Generar cobros de un mes</label>
+        <div style="display:flex; gap:8px">
+          <input id="genPeriodo" placeholder="2027-03" style="width:130px" />
+          <button id="gen" class="sm">Generar</button>
+        </div>
+      </div>
+      <div style="align-self:end">
+        <span class="err" id="genMsg"></span>
+      </div>
+    </div>
+
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th>Apoderado</th>
+          <th class="hide">Niños/as</th>
+          <th class="right">Monto</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="rows"><tr><td colspan="5" class="muted">Cargando…</td></tr></tbody>
+    </table>
+
+    <!-- Alta manual / de prueba (Fase 2: lo hará el importador de la Google Sheet) -->
+    <details>
+      <summary>Agregar apoderado (manual / prueba)</summary>
+      <p class="sub" style="margin-top:10px">Para hermanos, agrega varios niños separados por coma. El monto se calcula solo (mensualidad × nº de niños).</p>
+      <div class="grid2">
+        <div><label>Nombre apoderado</label><input id="apNombre" placeholder="Juan Pérez" /></div>
+        <div><label>Email</label><input id="apEmail" placeholder="juan@email.com" /></div>
+        <div><label>Teléfono (569…)</label><input id="apTel" placeholder="56912345678" /></div>
+        <div><label>Niños/as (coma)</label><input id="apAlumnos" placeholder="Sofía, Mateo" /></div>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:10px; align-items:center">
+        <button id="apSave" class="sm">Guardar apoderado</button>
+        <span class="ok-msg" id="apMsg"></span>
+      </div>
+    </details>
+  </main>
+
+  <script>
+    const CLP = (n) => '$' + Number(n || 0).toLocaleString('es-CL');
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const $ = (id) => document.getElementById(id);
+    const KEY = 'bq_pagos_admin';
+    let secret = sessionStorage.getItem(KEY) || '';
+
+    const api = (path, opts = {}) =>
+      fetch(path, { ...opts, headers: { 'x-admin-secret': secret, ...(opts.headers || {}) } });
+
+    async function enter() {
+      secret = $('secret').value.trim();
+      if (!secret) return;
+      $('gateErr').textContent = '';
+      const r = await api('/api/pagos/admin/dashboard');
+      if (r.status === 401) { $('gateErr').textContent = 'Clave incorrecta.'; return; }
+      if (!r.ok) { $('gateErr').textContent = 'No disponible (revisa configuración).'; return; }
+      sessionStorage.setItem(KEY, secret);
+      $('gate').hidden = true; $('panel').hidden = false;
+      renderDash(await r.json());
+    }
+
+    function waLink(tel, text) {
+      const t = String(tel || '').replace(/[^\d]/g, '');
+      return 'https://wa.me/' + t + '?text=' + encodeURIComponent(text);
+    }
+
+    function rowActions(r) {
+      const pagado = r.estado === 'paid';
+      if (pagado) return `<span class="muted">—</span>`;
+      const msg =
+        `Hola ${r.apoderado} 👋 Te comparto el link para pagar la mensualidad de ${r.periodo} del Taller Animakids` +
+        (r.alumnos ? ' (' + r.alumnos + ')' : '') + `: ${r.payLink} · Total ${CLP(r.monto)}. ¡Gracias!`;
+      const wa = r.telefono ? `<a href="${esc(waLink(r.telefono, msg))}" target="_blank" rel="noopener"><button class="sm">WhatsApp</button></a>` : '';
+      return `<div class="acts">${wa}<button class="sm ghost" data-link="${esc(r.payLink)}">Copiar link</button></div>`;
+    }
+
+    function renderDash(d) {
+      $('kAcum').textContent = CLP(d.kpis.acumulado);
+      $('kPend').textContent = CLP(d.kpis.pendiente);
+      $('kN').textContent = d.kpis.n;
+
+      const sel = $('periodo');
+      sel.innerHTML = (d.periodos || []).map((p) =>
+        `<option value="${esc(p.periodo)}" ${p.periodo === d.periodo ? 'selected' : ''}>${esc(p.periodoLabel)} — ${p.pagados}/${p.n} pagados · pend. ${CLP(p.pendiente)}</option>`
+      ).join('') || '<option value="">(sin cobros aún)</option>';
+
+      const tb = $('rows');
+      if (!d.rows || !d.rows.length) {
+        tb.innerHTML = '<tr><td colspan="5" class="muted">No hay cobros en este mes. Usa “Generar” arriba.</td></tr>';
+        return;
+      }
+      tb.innerHTML = d.rows.map((r) => {
+        const pill = r.estado === 'paid' ? '<span class="pill ok">Pagada</span>'
+          : r.estado === 'overdue' ? '<span class="pill over">Morosa</span>'
+          : '<span class="pill pend">Pendiente</span>';
+        return `<tr>
+          <td>${esc(r.apoderado)}<br><span class="muted" style="font-size:12px">${esc(r.email || '')}</span></td>
+          <td class="hide">${esc(r.alumnos || '—')} <span class="muted">(${r.n_alumnos})</span></td>
+          <td class="right">${CLP(r.monto)}</td>
+          <td>${pill}</td>
+          <td>${rowActions(r)}</td>
+        </tr>`;
+      }).join('');
+
+      tb.querySelectorAll('button[data-link]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = '¡Copiado!'; setTimeout(() => (b.textContent = 'Copiar link'), 1500); }
+          catch { prompt('Copia el link:', b.dataset.link); }
+        })
+      );
+    }
+
+    async function loadPeriodo(periodo) {
+      const r = await api('/api/pagos/admin/dashboard' + (periodo ? '?periodo=' + encodeURIComponent(periodo) : ''));
+      if (r.ok) renderDash(await r.json());
+    }
+
+    async function generar() {
+      const periodo = $('genPeriodo').value.trim();
+      $('genMsg').style.color = 'var(--bad)'; $('genMsg').textContent = '';
+      const r = await api('/api/pagos/admin/generate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ periodo }),
+      });
+      const data = await r.json().catch(() => null);
+      if (!r.ok) { $('genMsg').textContent = (data && data.error) || 'Error al generar.'; return; }
+      $('genMsg').style.color = 'var(--ok)';
+      $('genMsg').textContent = `Listo: ${data.apoderados} apoderado(s) · ${CLP(data.montoUnit)}/niño.`;
+      await loadPeriodo(data.periodo);
+      $('periodo').value = data.periodo;
+    }
+
+    async function guardarApoderado() {
+      const alumnos = $('apAlumnos').value.split(',').map((s) => ({ nombre: s.trim() })).filter((a) => a.nombre);
+      $('apMsg').style.color = 'var(--bad)'; $('apMsg').textContent = '';
+      const r = await api('/api/pagos/admin/apoderado', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: $('apNombre').value, email: $('apEmail').value, telefono: $('apTel').value, alumnos }),
+      });
+      const data = await r.json().catch(() => null);
+      if (!r.ok) { $('apMsg').textContent = (data && data.error) || 'Error.'; return; }
+      $('apMsg').style.color = 'var(--ok)';
+      $('apMsg').textContent = `Guardado (${data.alumnos} niño/s). Genera el mes para crear su cobro.`;
+      ['apNombre', 'apEmail', 'apTel', 'apAlumnos'].forEach((id) => ($(id).value = ''));
+    }
+
+    $('enter').addEventListener('click', enter);
+    $('secret').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
+    $('logout').addEventListener('click', () => { sessionStorage.removeItem(KEY); location.reload(); });
+    $('periodo').addEventListener('change', (e) => loadPeriodo(e.target.value));
+    $('gen').addEventListener('click', generar);
+    $('apSave').addEventListener('click', guardarApoderado);
+
+    // Default: prefill con el mes actual (hora local) para comodidad.
+    $('genPeriodo').value = new Date().toISOString().slice(0, 7);
+    if (secret) enter();
+  </script>
+</body>
+</html>

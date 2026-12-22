@@ -1,1 +1,129 @@
-<h1>Hola Mundo pagos taller 2026</h1>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Pago mensualidad · Taller Animakids</title>
+  <style>
+    :root {
+      --bg: #0f1117; --card: #171a23; --line: #272b38;
+      --fg: #f3f4f6; --muted: #9aa3b2;
+      --brand: #ffcc3f; --brand-ink: #2a2300;
+      --ok: #34d399; --bad: #f87171; --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; background: var(--bg); color: var(--fg);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: grid; place-items: center; padding: 24px 16px;
+    }
+    .card {
+      width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line);
+      border-radius: 18px; padding: 28px 24px; box-shadow: 0 10px 40px rgba(0,0,0,.35);
+    }
+    .brand { font-weight: 800; letter-spacing: .3px; font-size: 15px; color: var(--brand); margin: 0 0 4px; }
+    h1 { font-size: 22px; margin: 2px 0 2px; }
+    .muted { color: var(--muted); }
+    .rows { margin: 20px 0; border-top: 1px solid var(--line); }
+    .row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .row .k { color: var(--muted); }
+    .row .v { text-align: right; font-weight: 600; }
+    .total { font-size: 28px; font-weight: 800; }
+    button {
+      width: 100%; border: 0; border-radius: 12px; padding: 15px 18px; font-size: 16px; font-weight: 800;
+      background: var(--brand); color: var(--brand-ink); cursor: pointer; margin-top: 6px;
+    }
+    button:disabled { opacity: .6; cursor: default; }
+    .banner { border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-weight: 600; font-size: 14px; }
+    .banner.ok { background: rgba(52,211,153,.14); color: var(--ok); }
+    .banner.bad { background: rgba(248,113,113,.14); color: var(--bad); }
+    .banner.warn { background: rgba(251,191,36,.14); color: var(--warn); }
+    .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+    .pill.ok { background: rgba(52,211,153,.16); color: var(--ok); }
+    .pill.pend { background: rgba(251,191,36,.16); color: var(--warn); }
+    .foot { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
+    .center { text-align: center; }
+    a { color: var(--brand); }
+  </style>
+</head>
+<body>
+  <main class="card" id="app">
+    <p class="muted center">Cargando…</p>
+  </main>
+
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const c = qs.get('c') || '';
+    const status = qs.get('status') || '';
+    const app = document.getElementById('app');
+    const CLP = (n) => '$' + Number(n || 0).toLocaleString('es-CL');
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+    function banner() {
+      if (!status) return '';
+      const map = {
+        paid: ['ok', '¡Pago recibido! Gracias 🎉'],
+        rejected: ['bad', 'El pago fue rechazado. Puedes intentar de nuevo.'],
+        canceled: ['bad', 'El pago fue anulado. Puedes intentar de nuevo.'],
+        pending: ['warn', 'Tu pago está pendiente de confirmación.'],
+        unknown: ['warn', 'No pudimos confirmar el estado del pago.'],
+      };
+      const [cls, txt] = map[status] || map.unknown;
+      return `<div class="banner ${cls}">${txt}</div>`;
+    }
+
+    async function pagar(btn) {
+      btn.disabled = true; btn.textContent = 'Redirigiendo…';
+      try {
+        const r = await fetch('/api/pagos/checkout', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c }),
+        });
+        const data = await r.json().catch(() => null);
+        if (r.ok && data && data.redirect) { location.href = data.redirect; return; }
+        alert((data && data.error) || 'No pudimos iniciar el pago. Intenta nuevamente.');
+      } catch {
+        alert('Problema de conexión. Intenta nuevamente.');
+      }
+      btn.disabled = false; btn.textContent = 'Pagar con Flow';
+    }
+
+    function render(info) {
+      const pagado = info.estado === 'paid';
+      app.innerHTML = `
+        ${banner()}
+        <p class="brand">TALLER ANIMAKIDS</p>
+        <h1>Mensualidad ${esc(info.periodoLabel)}</h1>
+        <p class="muted">Hola ${esc(info.apoderado)} 👋</p>
+        <div class="rows">
+          <div class="row"><span class="k">${info.nAlumnos > 1 ? 'Niños/as' : 'Niño/a'}</span><span class="v">${esc(info.alumnos || '—')}</span></div>
+          <div class="row"><span class="k">Cupos</span><span class="v">${info.nAlumnos}</span></div>
+          <div class="row"><span class="k">Estado</span><span class="v">${pagado ? '<span class="pill ok">Pagada</span>' : '<span class="pill pend">Pendiente</span>'}</span></div>
+          <div class="row"><span class="k">Total a pagar</span><span class="v total">${CLP(info.monto)}</span></div>
+        </div>
+        ${pagado
+          ? `<p class="center muted">Esta mensualidad ya está pagada${info.paidAt ? ' (' + new Date(info.paidAt).toLocaleDateString('es-CL') + ')' : ''}. ¡Gracias!</p>`
+          : `<button id="pay">Pagar con Flow</button><p class="foot">Pago seguro con Webpay / tarjetas vía Flow.</p>`}
+      `;
+      const b = document.getElementById('pay');
+      if (b) b.addEventListener('click', () => pagar(b));
+    }
+
+    async function load() {
+      if (!c) {
+        app.innerHTML = `${banner()}<p class="brand">TALLER ANIMAKIDS</p><h1>Link de pago</h1><p class="muted">Abre el enlace personal que te enviamos por WhatsApp o correo para pagar tu mensualidad.</p>`;
+        return;
+      }
+      try {
+        const r = await fetch('/api/pagos/info?c=' + encodeURIComponent(c));
+        const data = await r.json().catch(() => null);
+        if (r.ok && data && data.ok) { render(data); return; }
+        app.innerHTML = `${banner()}<p class="brand">TALLER ANIMAKIDS</p><h1>Link no válido</h1><p class="muted">${esc((data && data.error) || 'No pudimos cargar el cobro.')} Escríbenos y lo resolvemos.</p>`;
+      } catch {
+        app.innerHTML = `<h1>Sin conexión</h1><p class="muted">Revisa tu internet e intenta de nuevo.</p>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
