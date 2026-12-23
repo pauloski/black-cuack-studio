@@ -164,6 +164,47 @@ export function vencimientoISO(periodo, diaVenc) {
   return `${periodo}-${String(dia).padStart(2, '0')}`;
 }
 
+/* --- Mensajes de cobranza (plantillas por taller) -------------------------- */
+/* Propuesta predefinida (editable por taller). `grupo` y `personal` se usan en los
+   botones manuales de WhatsApp; `secuencia` documenta/alimenta la automatización. */
+export function mensajesDefault() {
+  return {
+    grupo: 'Hola familias 👋 Este mes corresponde el pago de la mensualidad de {{taller}} ({{mes}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!',
+    personal: 'Hola {{nombre}} 👋 Tu cuota de {{mes}} de {{taller}} está pendiente. Puedes regularizarla aquí (tu RUT ya viene cargado): {{link}}',
+    secuencia: [
+      { momento: '3 días antes', texto: 'Hola {{nombre}}, te recordamos que tu cuota de {{mes}} vence el {{fecha}}. Págala aquí: {{link}}' },
+      { momento: 'Fecha de pago', texto: 'Hola {{nombre}}, hoy corresponde el pago de tu cuota de {{mes}}. Págala aquí: {{link}}' },
+      { momento: 'Fecha límite', texto: 'Hola {{nombre}}, hoy es el último día para pagar tu cuota de {{mes}} sin atraso: {{link}}' },
+      { momento: '1 día de atraso', texto: 'Hola {{nombre}}, tu cuota de {{mes}} quedó vencida. Regularízala aquí: {{link}}' },
+      { momento: '4 días de atraso', texto: 'Hola {{nombre}}, segundo y último aviso de la semana: tu cuota de {{mes}} sigue pendiente. {{link}}' },
+    ],
+  };
+}
+export function parseMensajes(json) {
+  const def = mensajesDefault();
+  if (!json) return def;
+  try {
+    const m = typeof json === 'string' ? JSON.parse(json) : json;
+    return {
+      grupo: typeof m.grupo === 'string' ? m.grupo : def.grupo,
+      personal: typeof m.personal === 'string' ? m.personal : def.personal,
+      secuencia: Array.isArray(m.secuencia) && m.secuencia.length ? m.secuencia : def.secuencia,
+    };
+  } catch { return def; }
+}
+export function renderPlantilla(txt, vars = {}) {
+  return String(txt || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => (vars[k] != null ? String(vars[k]) : ''));
+}
+/* Normaliza un teléfono chileno a formato wa.me (sin +, con prefijo país 56). */
+export function waPhone(tel) {
+  let d = String(tel || '').replace(/[^0-9]/g, '');
+  if (!d) return '';
+  if (d.startsWith('56')) return d;
+  if (d.length === 9 && d.startsWith('9')) return '56' + d;
+  if (d.length === 8) return '569' + d;
+  return d;
+}
+
 /* --- Acceso a datos (D1) --------------------------------------------------- */
 export async function getCobroJoin(db, id) {
   return db

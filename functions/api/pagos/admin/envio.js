@@ -1,0 +1,56 @@
+/* /api/pagos/admin/envio   (header x-admin-secret)
+
+   POST { op:'log', taller, periodo, tipo?, mensaje? }
+     → Registra un disparo de recordatorio y guarda el snapshot de avance
+       (pagados / total) de ese taller+periodo en ese momento. Devuelve la
+       lista actualizada de envíos y la cobranza.
+
+   La trazabilidad permite ver: "disparé el 1º → 5 pagados; el 2º → 60%; …" y
+   cuando el periodo queda 100% pagado el panel deshabilita el botón de envío. */
+
+import { json } from '../../../_lib/flow.js';
+import { requireAdmin } from '../../../_lib/admin-auth.js';
+import { getTaller, periodLabel, PERIODO_RE } from '../../../_lib/pagos.js';
+
+export async function onRequest({ request, env }) {
+  if (!env.ORDERS_DB) return json({ error: 'D1 no disponible.' }, 503);
+  const denied = requireAdmin(request, env);
+  if (denied) return denied;
+  const db = env.ORDERS_DB;
+
+  if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'JSON inválido.' }, 400); }
+
+  const op = String(body?.op || 'log');
+  const tallerId = String(body?.taller || '');
+  const periodo = String(body?.periodo || '');
+  if (!tallerId || !PERIODO_RE.test(periodo)) return json({ error: 'Faltan taller/periodo válidos.' }, 400);
+
+  const taller = await getTaller(db, tallerId);
+  if (!taller) return json({ error: 'Taller no encontrado.' }, 404);
+
+  if (op === 'log') {
+    const tipo = body?.tipo === 'personal' ? 'personal' : 'grupo';
+    const snap = await db.prepare(
+      "SELECT COUNT(*) total, SUM(CASE WHEN estado='paid' THEN 1 ELSE 0 END) pagados FROM cobros WHERE taller_id = ? AND periodo = ?"
+    ).bind(tallerId, periodo).first();
+    const total = snap?.total || 0;
+    const pagados = snap?.pagados || 0;
+    const now = new Date().toISOString();
+    const eid = `${tallerId}:${periodo}:${Date.now()}`;
+    await db.prepare(
+      'INSERT INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)'
+    ).bind(eid, tallerId, periodo, tipo, body?.mensaje ? String(body.mensaje).slice(0, 2000) : null, pagados, total, now).run();
+
+    const ev = (await db.prepare('SELECT enviado_at, tipo, n_pagados, n_total FROM envios WHERE taller_id = ? AND periodo = ? ORDER BY enviado_at ASC').bind(tallerId, periodo).all()).results || [];
+    return json({
+      ok: true,
+      periodoLabel: periodLabel(periodo),
+      cobranza: { pagados, total, pendientes: total - pagados, pct: total ? Math.round((pagados / total) * 100) : 0, completo: total > 0 && pagados >= total },
+      envios: ev.map((e) => ({ ...e, pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 })),
+    });
+  }
+
+  return json({ error: 'Operación no soportada.' }, 400);
+}

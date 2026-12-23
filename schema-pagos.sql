@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS talleres (
   monto      INTEGER NOT NULL CHECK (monto >= 0),  -- mensualidad por alumno (CLP)
   dia_vencimiento INTEGER NOT NULL DEFAULT 5,      -- día del mes en que vence cada cuota
   acepta_beca INTEGER NOT NULL DEFAULT 0,          -- 1 = permite asignar becas a apoderados
+  wa_grupo   TEXT,                                 -- link de invitación del grupo (chat.whatsapp.com/...)
+  wa_numero  TEXT,                                 -- número alternativo para difusión (opcional)
+  mensajes   TEXT,                                 -- JSON { grupo, personal, secuencia:[{momento,texto}] }
   activo     INTEGER NOT NULL DEFAULT 1,
   created_at TEXT
 );
@@ -102,3 +105,16 @@ CREATE INDEX IF NOT EXISTS idx_cobros_periodo    ON cobros(periodo);
 CREATE INDEX IF NOT EXISTS idx_cobros_estado     ON cobros(estado);
 CREATE INDEX IF NOT EXISTS idx_cobros_flow_token ON cobros(flow_token);
 CREATE INDEX IF NOT EXISTS idx_cobros_taller     ON cobros(taller_id);
+
+-- --- Envíos de cobranza (trazabilidad de recordatorios por taller+periodo) ---
+CREATE TABLE IF NOT EXISTS envios (
+  id          TEXT PRIMARY KEY,              -- '<taller_id>:<periodo>:<timestamp>'
+  taller_id   TEXT NOT NULL,
+  periodo     TEXT NOT NULL,                 -- 'YYYY-MM' que se está cobrando
+  tipo        TEXT NOT NULL DEFAULT 'grupo', -- grupo|personal
+  mensaje     TEXT,                          -- texto enviado (snapshot)
+  n_pagados   INTEGER NOT NULL DEFAULT 0,    -- pagados al momento del disparo
+  n_total     INTEGER NOT NULL DEFAULT 0,    -- total de cobros del periodo al disparar
+  enviado_at  TEXT                           -- ISO
+);
+CREATE INDEX IF NOT EXISTS idx_envios_taller_periodo ON envios(taller_id, periodo);

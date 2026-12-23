@@ -16,7 +16,11 @@
     h1 { font-size:21px; margin:0; } h2 { font-size:16px; margin:0 0 12px; } h3 { font-size:14px; margin:0 0 8px; }
     .sub { color:var(--muted); margin:2px 0 0; font-size:13px; }
     .gate { max-width:360px; margin:10vh auto; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:28px 24px; }
-    input,select { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--fg); font-size:15px; }
+    input,select,textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--fg); font-size:15px; font-family:inherit; }
+    textarea { resize:vertical; min-height:60px; line-height:1.4; }
+    .progress { background:var(--card2); border:1px solid var(--line); border-radius:999px; height:10px; overflow:hidden; }
+    .progress > i { display:block; height:100%; background:var(--ok); }
+    .trace { list-style:none; padding:0; margin:10px 0 0; } .trace li { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line); font-size:13px; } .trace li:last-child { border-bottom:0; }
     label { display:block; font-size:12px; color:var(--muted); margin:10px 0 5px; }
     .chk { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
     .chk input { width:auto; }
@@ -115,6 +119,18 @@
       : r.estado==='exento'?'<span class="pill beca">Beca 100%</span>'
       : (r.alerta&&r.alerta.nivel?alertPill(r.alerta):'<span class="pill pend">Pendiente</span>');
     const ajustePills = (m) => `${m.descuento_pct>0?`<span class="pill desc">-${m.descuento_pct}%</span> `:''}${m.beca_pct>0?`<span class="pill beca">Beca ${m.beca_pct}%</span>`:''}`;
+    function mensajesDefault(){ return {
+      grupo:'Hola familias 👋 Este mes corresponde el pago de la mensualidad de {{taller}} ({{mes}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!',
+      personal:'Hola {{nombre}} 👋 Tu cuota de {{mes}} de {{taller}} está pendiente. Puedes regularizarla aquí (tu RUT ya viene cargado): {{link}}',
+      secuencia:[
+        {momento:'3 días antes',texto:'Hola {{nombre}}, te recordamos que tu cuota de {{mes}} vence el {{fecha}}. Págala aquí: {{link}}'},
+        {momento:'Fecha de pago',texto:'Hola {{nombre}}, hoy corresponde el pago de tu cuota de {{mes}}. Págala aquí: {{link}}'},
+        {momento:'Fecha límite',texto:'Hola {{nombre}}, hoy es el último día para pagar tu cuota de {{mes}} sin atraso: {{link}}'},
+        {momento:'1 día de atraso',texto:'Hola {{nombre}}, tu cuota de {{mes}} quedó vencida. Regularízala aquí: {{link}}'},
+        {momento:'4 días de atraso',texto:'Hola {{nombre}}, segundo y último aviso de la semana: tu cuota de {{mes}} sigue pendiente. {{link}}'},
+      ],
+    }; }
+    function parseMsgs(m){ const d=mensajesDefault(); if(!m) return d; try{ const o=typeof m==='string'?JSON.parse(m):m; return { grupo:typeof o.grupo==='string'?o.grupo:d.grupo, personal:typeof o.personal==='string'?o.personal:d.personal, secuencia:(Array.isArray(o.secuencia)&&o.secuencia.length)?o.secuencia:d.secuencia }; }catch{ return d; } }
 
     function modal(html,wide) {
       $('modalRoot').innerHTML = `<div class="overlay" id="ov"><div class="modal" ${wide?'style="max-width:640px"':''}><button class="ghost sm" style="float:right" id="mc">Cerrar</button>${html}</div></div>`;
@@ -201,6 +217,8 @@
 
     function tallerModal(t) {
       const e = t||{ nombre:'', monto:'', dia_vencimiento:5, acepta_beca:0, mes_inicio:'', mes_fin:'' };
+      const m = parseMsgs(e.mensajes);
+      const secRows = m.secuencia.map((s,i)=>`<label style="margin-top:8px">${esc(s.momento)}</label><textarea id="tSec${i}" rows="2">${esc(s.texto)}</textarea>`).join('');
       modal(`<h2>${t?'Editar taller':'Nuevo taller'}</h2>
         <p class="sub">El taller puede ser de cualquier tipo. Los cobros se generan solos según el rango de meses.</p>
         <div class="grid2" style="margin-top:10px">
@@ -211,10 +229,29 @@
           <div><label>Día de vencimiento (1–28)</label><input id="tDia" value="${esc(e.dia_vencimiento)}" placeholder="5" /></div>
           <div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="tBeca" ${e.acepta_beca?'checked':''}/> Este taller acepta becas</label></div>
         </div>
+
+        <details style="margin-top:14px"><summary style="cursor:pointer; color:var(--accent); font-weight:700">Mensajes y WhatsApp</summary>
+          <p class="sub" style="margin-top:8px">Variables disponibles: <code>{{nombre}}</code> <code>{{mes}}</code> <code>{{fecha}}</code> <code>{{taller}}</code> <code>{{link}}</code></p>
+          <div class="grid2" style="margin-top:8px">
+            <div><label>Link de invitación del grupo (chat.whatsapp.com/…)</label><input id="tWaGrupo" value="${esc(e.wa_grupo||'')}" placeholder="https://chat.whatsapp.com/XXXX" /></div>
+            <div><label>Número difusión (opcional)</label><input id="tWaNum" value="${esc(e.wa_numero||'')}" placeholder="+56 9 1234 5678" /></div>
+          </div>
+          <label style="margin-top:10px">Mensaje al grupo (RUT vacío)</label><textarea id="tMsgGrupo" rows="3">${esc(m.grupo)}</textarea>
+          <label style="margin-top:8px">Mensaje a atrasados (DM, link con RUT)</label><textarea id="tMsgPers" rows="3">${esc(m.personal)}</textarea>
+          <details style="margin-top:10px"><summary style="cursor:pointer; color:var(--muted)">Secuencia automática (Fase 2)</summary>
+            <p class="sub" style="margin-top:6px">Plantillas para el envío automático calendarizado (aún no activo; se usan como referencia y quedarán listas para el cron).</p>
+            ${secRows}
+          </details>
+        </details>
+
         <p class="err" id="tErr"></p>
-        <button id="tSave" style="margin-top:4px">Guardar taller</button>`, true);
+        <button id="tSave" style="margin-top:12px">Guardar taller</button>`, true);
       $('tSave').onclick = async()=>{
-        const r = await post('/api/pagos/admin/taller',{ op:'save', id:t?t.id:undefined, nombre:$('tNombre').value, monto:Number($('tMonto').value), dia_vencimiento:Number($('tDia').value)||5, acepta_beca:$('tBeca').checked, mes_inicio:$('tIni').value.trim(), mes_fin:$('tFin').value.trim() });
+        const mensajes = {
+          grupo: $('tMsgGrupo').value, personal: $('tMsgPers').value,
+          secuencia: m.secuencia.map((s,i)=>({ momento:s.momento, texto:($('tSec'+i)?.value ?? s.texto) })),
+        };
+        const r = await post('/api/pagos/admin/taller',{ op:'save', id:t?t.id:undefined, nombre:$('tNombre').value, monto:Number($('tMonto').value), dia_vencimiento:Number($('tDia').value)||5, acepta_beca:$('tBeca').checked, mes_inicio:$('tIni').value.trim(), mes_fin:$('tFin').value.trim(), wa_grupo:$('tWaGrupo').value.trim(), wa_numero:$('tWaNum').value.trim(), mensajes });
         const j = await r.json().catch(()=>null);
         if(!r.ok){ $('tErr').textContent=(j&&j.error)||'Error.'; return; }
         closeModal(); if(VIEW&&VIEW.type==='taller') renderTaller(); else renderTalleres();
@@ -253,6 +290,20 @@
       const cobros = rowsHtml(d.rows);
       const perOpts = (d.periodos||[]).map((p)=>`<option value="${p.periodo}" ${p.periodo===d.periodo?'selected':''}>${esc(p.periodoLabel)}</option>`).join('') || '<option value="">(sin cobros)</option>';
       const f = d.filtro||'all';
+      const cz = d.cobranza||{pagados:0,total:0,pct:0,completo:false};
+      const envios = d.envios||[];
+      const mesSel = (d.periodos.find((p)=>p.periodo===d.periodo)||{}).periodoLabel || '';
+      const grupoPanel = d.periodo ? `
+        <div class="panel" style="margin-top:0">
+          <div class="rowtop" style="margin-bottom:8px"><h3 style="margin:0">Recordatorio al grupo · ${esc(mesSel)}</h3>${cz.completo?'<span class="pill ok">✓ Todos pagaron este mes</span>':`<span class="muted">${cz.pagados}/${cz.total} pagados · ${cz.pct}%</span>`}</div>
+          <div class="progress"><i style="width:${cz.pct}%"></i></div>
+          <textarea id="grpMsg" rows="3" style="margin-top:12px" readonly>${esc(d.grupoMensaje||'')}</textarea>
+          <div class="acts" style="margin-top:10px">
+            <button id="sendGrp" ${cz.completo?'disabled':''}>📋 Copiar${d.waGrupo?', abrir grupo':''} y registrar envío</button>
+            ${d.waGrupo?`<a href="${esc(d.waGrupo)}" target="_blank" rel="noopener"><button class="sm ghost">Abrir grupo</button></a>`:'<span class="muted" style="font-size:12.5px; align-self:center">💡 Pega el link del grupo en “Editar taller” → “Mensajes y WhatsApp”.</span>'}
+          </div>
+          ${envios.length?`<ul class="trace">${envios.map((ev,i)=>`<li><span>Envío ${i+1} · ${fecha(ev.enviado_at)}${ev.tipo==='personal'?' (DM)':''}</span><span class="muted">${ev.n_pagados}/${ev.n_total} pagados · ${ev.pct}%</span></li>`).join('')}</ul>`:'<p class="sub" style="margin-top:10px">Aún no registras envíos para este mes. Dispara el primero cuando quieras.</p>'}
+        </div>` : '';
 
       $('view').innerHTML = `
         <a class="back" id="back">← Talleres</a>
@@ -276,13 +327,22 @@
             <button data-f="paid" class="${f==='paid'?'on':''}">Pagados</button>
           </div></div>
         </div>
-        <table><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${cobros}</tbody></table>`;
+        ${grupoPanel}
+        <table style="margin-top:14px"><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${cobros}</tbody></table>`;
       $('back').onclick = ()=>setTab('talleres');
       $('editT').onclick = ()=>tallerModal(t);
       $('addAp').onclick = ()=>addApoderadosModal(t, (d.apoderados||[]).map((a)=>a.apoderado_id));
       $('perSel').onchange = (e)=>renderTaller(e.target.value, undefined);
       document.querySelectorAll('#seg button').forEach((b)=>b.onclick=()=>renderTaller(undefined, b.dataset.f));
       document.querySelectorAll('[data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
+      const sg = $('sendGrp');
+      if(sg) sg.onclick = async()=>{
+        if(d.waGrupo) window.open(d.waGrupo,'_blank','noopener');
+        try{ await navigator.clipboard.writeText(d.grupoMensaje||''); }catch{}
+        sg.disabled = true; sg.textContent = 'Registrando…';
+        const r = await post('/api/pagos/admin/envio',{ op:'log', taller:t.id, periodo:d.periodo, tipo:'grupo', mensaje:d.grupoMensaje });
+        if(r.ok){ renderTaller(); } else { alert((await r.json().catch(()=>({}))).error||'Error'); sg.disabled=false; }
+      };
       bindRowActions(()=>renderTaller());
     }
 
@@ -291,10 +351,15 @@
       return rows.map((r)=>{
         let acts = '<span class="muted">—</span>';
         if(r.estado!=='paid' && r.estado!=='exento'){
-          const msg = waMsg(r.apoderado, r.periodo, r.payLink, r.monto);
-          const wa = r.telefono?`<a href="${esc(waLink(r.telefono,msg))}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp</button></a>`:'';
+          // DM personal SOLO para atrasados (fuera de plazo). El resto se cubre con el envío al grupo.
+          let wa = '';
+          if(r.waPersonal){
+            wa = r.waPersonal.href
+              ? `<a href="${esc(r.waPersonal.href)}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp atraso</button></a>`
+              : `<button class="sm ghost" data-watext="${esc(r.waPersonal.texto)}">Copiar DM</button>`;
+          }
           const pause = r.estado==='paused'?`<button class="sm ghost" data-cobro="unpause" data-id="${esc(r.id)}">Reactivar</button>`:`<button class="sm ghost" data-cobro="pause" data-id="${esc(r.id)}">Pausar</button>`;
-          acts = `<div class="acts">${wa}<button class="sm ghost" data-link="${esc(r.payLink)}">Copiar</button>${pause}<button class="sm danger" data-cobro="delete" data-id="${esc(r.id)}">Eliminar</button></div>`;
+          acts = `<div class="acts">${wa}<button class="sm ghost" data-link="${esc(r.payLink)}">Copiar link</button>${pause}<button class="sm danger" data-cobro="delete" data-id="${esc(r.id)}">Eliminar</button></div>`;
         }
         return `<tr><td><a data-ap="${esc(r.apoderado_id)}">${esc(r.apoderado)}</a><br><span class="muted" style="font-size:12px">${esc(r.email||'')}</span></td>
           <td class="hide">${esc(r.alumnos||'—')} <span class="muted">(${r.n_alumnos})</span></td>
@@ -303,7 +368,9 @@
     }
     function bindRowActions(reload) {
       document.querySelectorAll('button[data-link]').forEach((b)=>b.onclick=async()=>{
-        try{ await navigator.clipboard.writeText(b.dataset.link); b.textContent='¡Copiado!'; setTimeout(()=>b.textContent='Copiar',1400);}catch{ prompt('Copia el link:',b.dataset.link);} });
+        try{ await navigator.clipboard.writeText(b.dataset.link); b.textContent='¡Copiado!'; setTimeout(()=>b.textContent='Copiar link',1400);}catch{ prompt('Copia el link:',b.dataset.link);} });
+      document.querySelectorAll('button[data-watext]').forEach((b)=>b.onclick=async()=>{
+        try{ await navigator.clipboard.writeText(b.dataset.watext); b.textContent='¡Copiado!'; setTimeout(()=>b.textContent='Copiar DM',1400);}catch{ prompt('Copia el mensaje:',b.dataset.watext);} });
       document.querySelectorAll('button[data-cobro]').forEach((b)=>b.onclick=async()=>{
         const op=b.dataset.cobro; if(op==='delete'&&!confirm('¿Eliminar este cobro?')) return;
         const r=await post('/api/pagos/admin/cobro',{ op, id:b.dataset.id });

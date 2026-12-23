@@ -160,7 +160,7 @@
     }
 
     /* ---------- Modo 3: portal por RUT (por defecto, estilo Entel) ---------- */
-    let RUT = '';
+    let RUT = (qs.get('rut') || '').trim();
     function renderPortal(msg) {
       root.innerHTML = `${topbar()}<div class="narrow"><div class="card pad center">
         <h1 style="text-align:center">Paga tu mensualidad</h1>

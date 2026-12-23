@@ -15,6 +15,7 @@ import { requireAdmin } from '../../../_lib/admin-auth.js';
 import {
   listTalleres, getTaller, slug, periodRange, periodLabel, PERIODO_RE, currentPeriodo,
   syncTaller, setMembership, signLink, pagoAlerta, formatRut,
+  parseMensajes, renderPlantilla, waPhone, vencimientoISO,
 } from '../../../_lib/pagos.js';
 
 const validRange = (a, b) => PERIODO_RE.test(a) && PERIODO_RE.test(b) && periodRange(a, b).length > 0;
@@ -81,8 +82,8 @@ export async function onRequest({ request, env }) {
     if (!(monto >= 350)) return json({ error: 'El monto debe ser ≥ 350.' }, 400);
     const newId = await freshId(db, nombre);
     const diaV = clampDia(body?.dia_vencimiento ?? src.dia_vencimiento);
-    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, activo, created_at) VALUES (?,?,?,?,?,?,?,1,?)')
-      .bind(newId, nombre, mesI, mesF, monto, diaV, src.acepta_beca ? 1 : 0, now).run();
+    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, wa_grupo, wa_numero, mensajes, activo, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?)')
+      .bind(newId, nombre, mesI, mesF, monto, diaV, src.acepta_beca ? 1 : 0, src.wa_grupo || null, src.wa_numero || null, src.mensajes || null, now).run();
 
     // Copiar membresías (apoderado + hijos + descuento). La beca NO se copia (sus meses no aplican al nuevo rango).
     const mems = (await db.prepare('SELECT * FROM membresias WHERE taller_id = ? AND activo = 1').bind(src.id).all()).results || [];
@@ -102,13 +103,17 @@ export async function onRequest({ request, env }) {
   const acepta = body?.acepta_beca ? 1 : 0;
   const id = String(body?.id || '').trim() || (await freshId(db, nombre));
   const activo = body?.activo === false ? 0 : 1;
+  const waGrupo = body?.wa_grupo ? String(body.wa_grupo).trim() : null;
+  const waNumero = body?.wa_numero ? String(body.wa_numero).trim() : null;
+  const mensajes = body?.mensajes ? JSON.stringify(parseMensajes(body.mensajes)) : null;
   await db.prepare(
-    `INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, activo, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?)
+    `INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, wa_grupo, wa_numero, mensajes, activo, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
      ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, mes_inicio=excluded.mes_inicio,
        mes_fin=excluded.mes_fin, monto=excluded.monto, dia_vencimiento=excluded.dia_vencimiento,
-       acepta_beca=excluded.acepta_beca, activo=excluded.activo`
-  ).bind(id, nombre, mesI, mesF, monto, diaV, acepta, activo, now).run();
+       acepta_beca=excluded.acepta_beca, wa_grupo=excluded.wa_grupo, wa_numero=excluded.wa_numero,
+       mensajes=COALESCE(excluded.mensajes, talleres.mensajes), activo=excluded.activo`
+  ).bind(id, nombre, mesI, mesF, monto, diaV, acepta, waGrupo, waNumero, mensajes, activo, now).run();
 
   // Auto-generar/actualizar cobros con el rango y monto nuevos (lo pagado queda intacto).
   const t = await getTaller(db, id);
@@ -155,6 +160,12 @@ async function tallerDetail(db, env, url, id) {
   const periodo = url.searchParams.get('periodo') || defaultPer;
   const filtro = url.searchParams.get('filtro') || 'all';
 
+  // Mensajes/plantillas del taller.
+  const msgs = parseMensajes(taller.mensajes);
+  const portalBase = origin + '/animakids/pagos';
+  const mesLabelPer = periodo ? periodLabel(periodo) : '';
+  const fechaVenc = periodo ? vencimientoISO(periodo, dia) : '';
+
   let rows = [];
   if (periodo) {
     let where = 'c.taller_id = ? AND c.periodo = ?';
@@ -162,15 +173,45 @@ async function tallerDetail(db, env, url, id) {
     else if (filtro === 'paid') where += " AND c.estado = 'paid'";
     const res = (await db.prepare(
       `SELECT c.id, c.apoderado_id, c.periodo, c.n_alumnos, c.alumnos, c.monto, c.monto_base, c.descuento_pct, c.beca_pct, c.estado, c.paid_at,
-              a.nombre apoderado, a.email, a.telefono
+              a.nombre apoderado, a.email, a.telefono, a.rut
        FROM cobros c JOIN apoderados a ON a.id = c.apoderado_id
        WHERE ${where} ORDER BY (c.estado='paid'), a.nombre`
     ).bind(id, periodo).all()).results || [];
-    rows = await Promise.all(res.map(async (r) => ({
-      ...r,
-      alerta: pagoAlerta(r.periodo, dia, r.estado),
-      payLink: env.PAGOS_LINK_SECRET ? origin + '/animakids/pagos?c=' + encodeURIComponent(await signLink(env.PAGOS_LINK_SECRET, r.id)) : null,
-    })));
+    rows = await Promise.all(res.map(async (r) => {
+      const alerta = pagoAlerta(r.periodo, dia, r.estado);
+      // DM personal SOLO para atrasados (fuera de plazo): link del portal con RUT precargado.
+      let waPersonal = null;
+      if (alerta.nivel === 3 && r.estado !== 'paid') {
+        const link = r.rut ? portalBase + '?rut=' + encodeURIComponent(formatRut(r.rut)) : portalBase;
+        const texto = renderPlantilla(msgs.personal, { nombre: r.apoderado, mes: mesLabelPer, taller: taller.nombre, fecha: fechaVenc, link });
+        const fono = waPhone(r.telefono);
+        waPersonal = { texto, href: fono ? 'https://wa.me/' + fono + '?text=' + encodeURIComponent(texto) : null };
+      }
+      return {
+        ...r,
+        alerta,
+        payLink: env.PAGOS_LINK_SECRET ? origin + '/animakids/pagos?c=' + encodeURIComponent(await signLink(env.PAGOS_LINK_SECRET, r.id)) : null,
+        waPersonal,
+      };
+    }));
+  }
+
+  // Cobranza del mes seleccionado + trazabilidad de envíos.
+  let cobranza = { pagados: 0, total: 0, pct: 0, pendientes: 0, completo: false };
+  let envios = [];
+  let grupoMensaje = '';
+  if (periodo) {
+    const cp = periodos.find((p) => p.periodo === periodo);
+    const total = cp ? cp.n : 0;
+    const pagados = cp ? cp.pagados : 0;
+    cobranza = {
+      pagados, total, pendientes: total - pagados,
+      pct: total ? Math.round((pagados / total) * 100) : 0,
+      completo: total > 0 && pagados >= total,
+    };
+    grupoMensaje = renderPlantilla(msgs.grupo, { taller: taller.nombre, mes: mesLabelPer, fecha: fechaVenc, link: portalBase });
+    const ev = (await db.prepare('SELECT enviado_at, tipo, n_pagados, n_total FROM envios WHERE taller_id = ? AND periodo = ? ORDER BY enviado_at ASC').bind(id, periodo).all()).results || [];
+    envios = ev.map((e) => ({ ...e, pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 }));
   }
 
   // Roster de apoderados del taller (membresías).
@@ -196,12 +237,14 @@ async function tallerDetail(db, env, url, id) {
 
   return json({
     ok: true,
-    taller,
+    taller: { ...taller, mensajes: msgs },
     kpis: {
       pagado: kpi?.pagado || 0, pendiente: kpi?.pendiente || 0,
       nApoderados: nAp?.n || 0, nNinos: nNi?.n || 0,
       recaudadoMes: mesKpi?.recaudado || 0, mesLabel: periodLabel(ym), avance,
     },
     periodos, periodo, filtro, rows, apoderados,
+    cobranza, envios, grupoMensaje,
+    waGrupo: taller.wa_grupo || null, waNumero: taller.wa_numero || null,
   });
 }
