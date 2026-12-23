@@ -56,11 +56,15 @@
       border-radius: 13px; margin-bottom: 10px; cursor: pointer; background: #fff;
     }
     .item.sel { border-color: var(--accent); background: #f5f8ff; }
+    .item.primary { border-color: var(--accent); border-width: 2px; background: #eef4ff; }
+    .item.primary .mes { font-size: 17px; }
     .item input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; }
     .item .info { flex: 1; min-width: 0; }
-    .item .mes { font-weight: 700; }
-    .item .sub { font-size: 13px; color: var(--muted); }
+    .item .mes { font-weight: 700; display: block; }
+    .item .sub { font-size: 13px; color: var(--muted); display: block; margin-top: 1px; }
     .item .mnt { font-weight: 800; white-space: nowrap; }
+    .tagnow { display: inline-block; font-size: 11px; font-weight: 800; color: var(--accent); background: #e4ecff; padding: 1px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+    .futurelbl { font-size: 12px; font-weight: 700; color: var(--muted2); text-transform: uppercase; letter-spacing: .4px; margin: 6px 2px 8px; }
     .selbar { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 12px; font-weight: 700; }
     .banner { border-radius: 13px; padding: 13px 15px; margin-bottom: 18px; font-weight: 700; font-size: 14px; display: flex; gap: 9px; align-items: center; }
     .banner.ok { background: var(--ok-bg); color: var(--ok); }
@@ -150,7 +154,10 @@
         </div>
         ${pagado
           ? `<div class="banner ok">✓ Esta mensualidad ya está pagada${info.paidAt ? ' (' + new Date(info.paidAt).toLocaleDateString('es-CL') + ')' : ''}.</div>`
-          : `<button id="pay">Pagar ahora</button>${secure}`}`;
+          : (info.pendientesAntes > 0
+            ? `<div class="banner warn">⚠️ Tienes ${info.pendientesAntes} mes(es) anterior(es) sin pagar${info.primerPendiente ? ' (desde ' + esc(info.primerPendiente) + ')' : ''}. Debes pagarlos en orden antes de este mes.</div>
+               <a href="/animakids/pagos"><button>Pagar en orden con mi RUT</button></a>${secure}`
+            : `<button id="pay">Pagar ahora</button>${secure}`)}`;
       const b = document.getElementById('pay');
       if (b) b.addEventListener('click', () => pagarPersonal(b));
     }
@@ -211,36 +218,50 @@
         return;
       }
 
+      // Orden cronológico: el mes que CORRESPONDE pagar (el más antiguo pendiente) va primero.
+      pend.sort((a, b) => a.periodo.localeCompare(b.periodo));
+
+      const itemHtml = (p, i) => `
+          <label class="item" data-i="${i}">
+            <input type="checkbox" value="${esc(p.id)}" data-monto="${p.monto}" data-i="${i}" />
+            <span class="info"><span class="mes">${esc(p.periodoLabel)}${i === 0 ? '<span class="tagnow">A pagar ahora</span>' : ''}</span><span class="sub">${esc(p.alumnos || '')}${p.nAlumnos > 1 ? ' · ' + p.nAlumnos + ' cupos' : ''}${p.taller ? ' · ' + esc(p.taller) : ''}</span></span>
+            <span class="mnt">${CLP(p.monto)}</span>
+          </label>`;
+      const primero = itemHtml(pend[0], 0);
+      const futuros = pend.slice(1).map((p, k) => itemHtml(p, k + 1)).join('');
+
       app.innerHTML = `${head()}
         <h1>Hola ${esc(d.apoderado)} 👋</h1>
-        <p class="muted">${esc(d.rut)} · ${pend.length} mensualidad${pend.length > 1 ? 'es' : ''} pendiente${pend.length > 1 ? 's' : ''}. Marca cuáles quieres pagar.</p>
+        <p class="muted">${esc(d.rut)} · ${pend.length} mensualidad${pend.length > 1 ? 'es' : ''} pendiente${pend.length > 1 ? 's' : ''}. Paga en orden, partiendo por la más antigua.</p>
         <div class="sp"></div>
-        <div id="lista">${pend.map((p) => `
-          <label class="item sel">
-            <input type="checkbox" value="${esc(p.id)}" data-monto="${p.monto}" checked />
-            <span class="info"><span class="mes">${esc(p.periodoLabel)}</span><span class="sub">${esc(p.alumnos || '')}${p.nAlumnos > 1 ? ' · ' + p.nAlumnos + ' cupos' : ''}</span></span>
-            <span class="mnt">${CLP(p.monto)}</span>
-          </label>`).join('')}</div>
+        <div id="lista">
+          ${primero}
+          ${futuros ? `<div class="futurelbl">Meses siguientes (opcional)</div>${futuros}` : ''}
+        </div>
+        <p class="err" id="perr"></p>
         <div class="selbar"><span>Total seleccionado</span><span class="total" id="tot">${CLP(0)}</span></div>
         <button id="pay">Pagar seleccionadas</button>
-        <p class="err" id="perr"></p>
         ${histHtml}
         ${secure}`;
 
       const lista = document.getElementById('lista');
+      const boxes = Array.from(lista.querySelectorAll('input[type=checkbox]')); // en orden cronológico
+      // Regla de orden: la selección debe ser un prefijo contiguo (no saltarse meses).
+      const enforce = (changed) => {
+        const i = Number(changed.dataset.i);
+        if (changed.checked) { for (let k = 0; k <= i; k++) boxes[k].checked = true; }
+        else { for (let k = i; k < boxes.length; k++) boxes[k].checked = false; }
+      };
       const recalc = () => {
-        let t = 0; let n = 0;
-        lista.querySelectorAll('input[type=checkbox]').forEach((ch) => {
-          ch.closest('.item').classList.toggle('sel', ch.checked);
-          if (ch.checked) { t += Number(ch.dataset.monto); n++; }
-        });
+        let t = 0, n = 0;
+        boxes.forEach((ch) => { ch.closest('.item').classList.toggle('sel', ch.checked); if (ch.checked) { t += Number(ch.dataset.monto); n++; } });
         document.getElementById('tot').textContent = CLP(t);
         const b = document.getElementById('pay');
         b.disabled = n === 0;
         b.textContent = n === 0 ? 'Selecciona al menos una' : (n > 1 ? `Pagar ${n} mensualidades` : 'Pagar mensualidad');
       };
-      lista.addEventListener('change', recalc);
-      recalc();
+      lista.addEventListener('change', (e) => { if (e.target.matches('input[type=checkbox]')) { enforce(e.target); recalc(); } });
+      boxes[0].checked = true; recalc(); // por defecto, el mes que corresponde
       document.getElementById('pay').addEventListener('click', pagarMulti);
     }
 

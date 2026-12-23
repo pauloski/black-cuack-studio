@@ -13,8 +13,8 @@
 import { json } from '../../../_lib/flow.js';
 import { requireAdmin } from '../../../_lib/admin-auth.js';
 import {
-  listTalleres, getTaller, slug, periodRange, periodLabel, PERIODO_RE,
-  syncTaller, setMembership, signLink, pagoAlerta, vencimientoISO, formatRut, clampPct,
+  listTalleres, getTaller, slug, periodRange, periodLabel, PERIODO_RE, currentPeriodo,
+  syncTaller, setMembership, signLink, pagoAlerta, formatRut,
 } from '../../../_lib/pagos.js';
 
 const validRange = (a, b) => PERIODO_RE.test(a) && PERIODO_RE.test(b) && periodRange(a, b).length > 0;
@@ -130,15 +130,29 @@ async function tallerDetail(db, env, url, id) {
   const nNi = await db.prepare(
     'SELECT COUNT(*) n FROM membresia_alumnos ma JOIN membresias m ON m.id = ma.membresia_id JOIN alumnos al ON al.id = ma.alumno_id AND al.activo = 1 WHERE m.taller_id = ? AND m.activo = 1'
   ).bind(id).first();
+  const ym = currentPeriodo();
+  const mesKpi = await db.prepare("SELECT COALESCE(SUM(monto),0) recaudado FROM cobros WHERE taller_id = ? AND estado='paid' AND substr(paid_at,1,7)=?").bind(id, ym).first();
+
+  // Avance del taller: en qué mes del rango vamos (Mes X de N).
+  const rango = periodRange(taller.mes_inicio, taller.mes_fin);
+  const N = rango.length;
+  let avance = { mes: 0, n: N, label: 'Por comenzar' };
+  const idx = rango.indexOf(ym);
+  if (idx >= 0) avance = { mes: idx + 1, n: N, label: `Mes ${idx + 1} de ${N}` };
+  else if (ym > taller.mes_fin) avance = { mes: N, n: N, label: 'Finalizado' };
+  else avance = { mes: 0, n: N, label: `Por comenzar (${periodLabel(taller.mes_inicio)})` };
 
   const porPeriodo = (await db.prepare(
     `SELECT periodo, COUNT(*) n, SUM(CASE WHEN estado='paid' THEN 1 ELSE 0 END) pagados,
        COALESCE(SUM(CASE WHEN estado IN ('pending','overdue') THEN monto ELSE 0 END),0) pendiente
-     FROM cobros WHERE taller_id = ? GROUP BY periodo ORDER BY periodo DESC`
+     FROM cobros WHERE taller_id = ? GROUP BY periodo ORDER BY periodo ASC`
   ).bind(id).all()).results || [];
   const periodos = porPeriodo.map((p) => ({ periodo: p.periodo, periodoLabel: periodLabel(p.periodo), pagados: p.pagados, n: p.n, pendiente: p.pendiente }));
 
-  const periodo = url.searchParams.get('periodo') || (periodos[0] ? periodos[0].periodo : '');
+  // Mes por defecto: el actual si existe, si no el primer mes con pendientes, si no el primero.
+  const pendientePer = periodos.find((p) => p.pendiente > 0);
+  const defaultPer = periodos.find((p) => p.periodo === ym) ? ym : (pendientePer ? pendientePer.periodo : (periodos[0] ? periodos[0].periodo : ''));
+  const periodo = url.searchParams.get('periodo') || defaultPer;
   const filtro = url.searchParams.get('filtro') || 'all';
 
   let rows = [];
@@ -147,7 +161,7 @@ async function tallerDetail(db, env, url, id) {
     if (filtro === 'pending') where += " AND c.estado IN ('pending','overdue')";
     else if (filtro === 'paid') where += " AND c.estado = 'paid'";
     const res = (await db.prepare(
-      `SELECT c.id, c.periodo, c.n_alumnos, c.alumnos, c.monto, c.monto_base, c.descuento_pct, c.beca_pct, c.estado, c.paid_at,
+      `SELECT c.id, c.apoderado_id, c.periodo, c.n_alumnos, c.alumnos, c.monto, c.monto_base, c.descuento_pct, c.beca_pct, c.estado, c.paid_at,
               a.nombre apoderado, a.email, a.telefono
        FROM cobros c JOIN apoderados a ON a.id = c.apoderado_id
        WHERE ${where} ORDER BY (c.estado='paid'), a.nombre`
@@ -183,7 +197,11 @@ async function tallerDetail(db, env, url, id) {
   return json({
     ok: true,
     taller,
-    kpis: { pagado: kpi?.pagado || 0, pendiente: kpi?.pendiente || 0, nApoderados: nAp?.n || 0, nNinos: nNi?.n || 0 },
+    kpis: {
+      pagado: kpi?.pagado || 0, pendiente: kpi?.pendiente || 0,
+      nApoderados: nAp?.n || 0, nNinos: nNi?.n || 0,
+      recaudadoMes: mesKpi?.recaudado || 0, mesLabel: periodLabel(ym), avance,
+    },
     periodos, periodo, filtro, rows, apoderados,
   });
 }

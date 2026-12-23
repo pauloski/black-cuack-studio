@@ -18,6 +18,7 @@ export async function onRequest({ request, env }) {
        (SELECT GROUP_CONCAT(al.nombre, ', ') FROM alumnos al WHERE al.apoderado_id=a.id AND al.activo=1) alumnos,
        (SELECT GROUP_CONCAT(t.nombre, ' · ') FROM membresias m JOIN talleres t ON t.id=m.taller_id WHERE m.apoderado_id=a.id AND m.activo=1) talleres,
        (SELECT COUNT(*) FROM membresias m WHERE m.apoderado_id=a.id AND m.activo=1) n_talleres,
+       (SELECT COUNT(*) FROM cobros c WHERE c.apoderado_id=a.id AND c.estado='paid') n_pagos,
        COALESCE((SELECT SUM(monto) FROM cobros c WHERE c.apoderado_id=a.id AND c.estado='paid'),0) pagado,
        COALESCE((SELECT SUM(monto) FROM cobros c WHERE c.apoderado_id=a.id AND c.estado IN ('pending','overdue')),0) pendiente,
        (SELECT MIN(c.periodo || '-' || substr('0' || t.dia_vencimiento, -2))
@@ -29,7 +30,13 @@ export async function onRequest({ request, env }) {
   const rows = (results || []).map((r) => {
     let alerta = { nivel: 0, label: '' };
     if (r.prox_due && r.activo) alerta = pagoAlerta(r.prox_due.slice(0, 7), Number(r.prox_due.slice(8, 10)), 'pending');
-    return { ...r, rutFmt: r.rut ? formatRut(r.rut) : null, alerta };
+    // Estado del apoderado (global).
+    let estado = 'sin-taller';
+    if (!r.activo) estado = 'pausado';
+    else if (r.n_talleres > 0) estado = 'activo';
+    else if (r.n_pagos > 0) estado = 'finalizado';
+    const deletable = r.n_talleres === 0 && r.n_pagos === 0;
+    return { ...r, rutFmt: r.rut ? formatRut(r.rut) : null, alerta, estado, deletable };
   });
   return json({ ok: true, apoderados: rows });
 }

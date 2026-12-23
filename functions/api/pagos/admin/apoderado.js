@@ -44,9 +44,9 @@ export async function onRequest({ request, env }) {
     // Todos los cobros, con nombre y vencimiento del taller.
     const cobros = (await db.prepare(
       `SELECT c.id, c.taller_id, c.periodo, c.n_alumnos, c.alumnos, c.monto, c.estado, c.paid_at, c.flow_order,
-              t.nombre taller_nombre, t.dia_vencimiento
+              t.nombre taller_nombre, t.dia_vencimiento, t.acepta_beca, t.mes_inicio, t.mes_fin
        FROM cobros c LEFT JOIN talleres t ON t.id = c.taller_id
-       WHERE c.apoderado_id = ? ORDER BY c.periodo DESC`
+       WHERE c.apoderado_id = ? ORDER BY c.periodo ASC`
     ).bind(id).all()).results || [];
 
     // Agrupar por taller.
@@ -54,6 +54,7 @@ export async function onRequest({ request, env }) {
     for (const c of cobros) {
       const g = (groups[c.taller_id] = groups[c.taller_id] || {
         taller_id: c.taller_id, taller_nombre: c.taller_nombre || c.taller_id,
+        taller: { id: c.taller_id, nombre: c.taller_nombre || c.taller_id, acepta_beca: c.acepta_beca, mes_inicio: c.mes_inicio, mes_fin: c.mes_fin },
         inscrito: !!memByTaller[c.taller_id],
         membresia: memByTaller[c.taller_id] || null,
         cobros: [], pagado: 0, pendiente: 0,
@@ -92,6 +93,11 @@ export async function onRequest({ request, env }) {
   if (op === 'delete') {
     const id = String(body?.id || '');
     if (!id) return json({ error: 'Falta id.' }, 400);
+    // Verificaciones: no se elimina si tiene pagos históricos o está inscrito en algún taller.
+    const pagos = await db.prepare("SELECT COUNT(*) n FROM cobros WHERE apoderado_id = ? AND estado = 'paid'").bind(id).first();
+    if (pagos?.n > 0) return json({ error: 'No se puede eliminar: tiene pagos registrados. Su historial debe conservarse.' }, 409);
+    const mem = await db.prepare('SELECT COUNT(*) n FROM membresias WHERE apoderado_id = ? AND activo = 1').bind(id).first();
+    if (mem?.n > 0) return json({ error: 'No se puede eliminar: está inscrito en un taller. Quítalo de sus talleres primero.' }, 409);
     await db.batch([
       db.prepare('DELETE FROM membresia_alumnos WHERE membresia_id IN (SELECT id FROM membresias WHERE apoderado_id = ?)').bind(id),
       db.prepare('DELETE FROM membresias WHERE apoderado_id = ?').bind(id),

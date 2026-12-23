@@ -30,6 +30,15 @@ export async function onRequest({ request, env }) {
   if (!cobro) return json({ error: 'Cobro no encontrado.' }, 404);
   if (cobro.estado === 'paid') return json({ error: 'Esta mensualidad ya está pagada.', paid: true }, 409);
 
+  // No permitir pagar este mes si hay uno ANTERIOR pendiente (mismo apoderado+taller).
+  const antes = await env.ORDERS_DB
+    .prepare("SELECT MIN(periodo) primero FROM cobros WHERE apoderado_id=? AND taller_id=? AND estado IN ('pending','overdue') AND periodo < ?")
+    .bind(cobro.apoderado_id, cobro.taller_id, cobro.periodo)
+    .first();
+  if (antes?.primero) {
+    return json({ error: `Primero debes pagar los meses anteriores pendientes (desde ${periodLabel(antes.primero)}). Ingresa tu RUT en el portal de pagos para pagarlos en orden.` }, 409);
+  }
+
   const amount = Number(cobro.monto);
   if (!(amount >= 350)) {
     // Flow rechaza montos < 350 CLP. No deberíamos llegar acá (el monto se congela

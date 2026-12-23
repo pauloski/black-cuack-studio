@@ -16,6 +16,14 @@ export async function onRequest({ request, env }) {
   const c = await getCobroJoin(env.ORDERS_DB, cobroId);
   if (!c) return json({ error: 'Cobro no encontrado.' }, 404);
 
+  // Meses ANTERIORES pendientes (mismo apoderado+taller): para avisar que hay que
+  // pagar en orden y no saltarse el que corresponde.
+  const antes = await env.ORDERS_DB
+    .prepare("SELECT COUNT(*) n, MIN(periodo) primero FROM cobros WHERE apoderado_id=? AND taller_id=? AND estado IN ('pending','overdue') AND periodo < ?")
+    .bind(c.apoderado_id, c.taller_id, c.periodo)
+    .first();
+  const pendientesAntes = antes?.n || 0;
+
   return new Response(
     JSON.stringify({
       ok: true,
@@ -30,6 +38,8 @@ export async function onRequest({ request, env }) {
       paidAt: c.paid_at || null,
       vencimiento: vencimientoISO(c.periodo, c.dia_vencimiento),
       alerta: pagoAlerta(c.periodo, c.dia_vencimiento, c.estado),
+      pendientesAntes,
+      primerPendiente: antes?.primero ? periodLabel(antes.primero) : null,
     }),
     { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }
   );

@@ -5,7 +5,7 @@
    server-side sumando los cobros reales (nunca se confía en el navegador). */
 
 import { flowPost, json } from '../../_lib/flow.js';
-import { pendingCobrosForRut, isValidRut, periodLabel } from '../../_lib/pagos.js';
+import { pendingCobrosForRut, isValidRut, periodLabel, cleanRut } from '../../_lib/pagos.js';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
@@ -30,6 +30,25 @@ export async function onRequest({ request, env }) {
 
   const amount = cobros.reduce((s, c) => s + Number(c.monto), 0);
   if (!(amount >= 350)) return json({ error: 'Monto inválido.' }, 400);
+
+  // Orden de pago: no se puede pagar un mes dejando pendiente uno ANTERIOR (del mismo
+  // taller). Se valida contra TODAS las cuotas pendientes del RUT, no solo las enviadas.
+  const selByTaller = {};
+  for (const c of cobros) (selByTaller[c.taller_id] = selByTaller[c.taller_id] || new Set()).add(c.periodo);
+  const tallerIds = Object.keys(selByTaller);
+  const marks = tallerIds.map(() => '?').join(',');
+  const { results: allPend } = await env.ORDERS_DB
+    .prepare(`SELECT c.taller_id, c.periodo FROM cobros c JOIN apoderados a ON a.id=c.apoderado_id
+              WHERE a.rut=? AND a.activo=1 AND c.estado IN ('pending','overdue') AND c.taller_id IN (${marks})`)
+    .bind(cleanRut(rut), ...tallerIds).all();
+  for (const tId of tallerIds) {
+    const maxSel = [...selByTaller[tId]].sort().at(-1);
+    const faltan = (allPend || []).filter((p) => p.taller_id === tId && p.periodo < maxSel && !selByTaller[tId].has(p.periodo));
+    if (faltan.length) {
+      const primero = faltan.map((f) => f.periodo).sort()[0];
+      return json({ error: `Debes pagar primero los meses anteriores pendientes (desde ${periodLabel(primero)}). No se pueden saltar cuotas.` }, 400);
+    }
+  }
 
   const origin = new URL(request.url).origin;
   const periodos = cobros.map((c) => c.periodo).sort();

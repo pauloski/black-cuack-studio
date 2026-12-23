@@ -63,6 +63,18 @@ export async function onRequest({ request, env }) {
     return json({ ok: true });
   }
 
+  if (op === 'pausar' || op === 'reactivar') {
+    const apId = String(body?.apoderado || '').trim();
+    if (!apId) return json({ error: 'Falta apoderado.' }, 400);
+    if (op === 'pausar') {
+      await db.prepare("UPDATE cobros SET estado='paused' WHERE taller_id=? AND apoderado_id=? AND estado IN ('pending','overdue')").bind(tallerId, apId).run();
+    } else {
+      await db.prepare("UPDATE cobros SET estado='pending' WHERE taller_id=? AND apoderado_id=? AND estado='paused'").bind(tallerId, apId).run();
+      await syncTaller(db, taller, { apoderadoId: apId }); // recalcula monto/beca de lo reactivado
+    }
+    return json({ ok: true });
+  }
+
   if (op === 'remove') {
     const apId = String(body?.apoderado || '').trim();
     if (!apId) return json({ error: 'Falta apoderado.' }, 400);

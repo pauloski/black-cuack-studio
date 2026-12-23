@@ -250,15 +250,6 @@
       if(!d.ok){ VIEW=null; return render(); }
       const t = d.taller, k = d.kpis;
 
-      const roster = (d.apoderados||[]).map((a)=>`
-        <tr>
-          <td><a data-ap="${esc(a.apoderado_id)}">${esc(a.nombre)}</a> ${alertPill(a.alerta)}<br><span class="muted" style="font-size:12px">${esc(a.email)}</span></td>
-          <td class="hide">${esc(a.alumnos||'—')} <span class="muted">(${a.n_alumnos})</span></td>
-          <td>${ajustePills(a)||'<span class="muted">—</span>'}</td>
-          <td class="right"><span class="muted">${CLP(a.pagado)}</span> / <b>${CLP(a.pendiente)}</b></td>
-          <td><div class="acts"><button class="sm ghost" data-cfg="${esc(a.apoderado_id)}">Config</button><button class="sm danger" data-quitar="${esc(a.apoderado_id)}">Quitar</button></div></td>
-        </tr>`).join('') || '<tr><td colspan="5" class="muted">Sin apoderados. Usa “+ Agregar apoderados”.</td></tr>';
-
       const cobros = rowsHtml(d.rows);
       const perOpts = (d.periodos||[]).map((p)=>`<option value="${p.periodo}" ${p.periodo===d.periodo?'selected':''}>${esc(p.periodoLabel)}</option>`).join('') || '<option value="">(sin cobros)</option>';
       const f = d.filtro||'all';
@@ -266,43 +257,32 @@
       $('view').innerHTML = `
         <a class="back" id="back">← Talleres</a>
         <div class="rowtop">
-          <div><h2 style="margin:0">${esc(t.nombre)}</h2><p class="sub">${esc(t.mes_inicio)} → ${esc(t.mes_fin)} · ${CLP(t.monto)}/niño · vence día ${t.dia_vencimiento}${t.acepta_beca?' · acepta beca':''}</p></div>
+          <div><h2 style="margin:0">${esc(t.nombre)}</h2><p class="sub">${esc(t.mes_inicio)} → ${esc(t.mes_fin)} · ${CLP(t.monto)}/niño · vence día ${t.dia_vencimiento}${t.acepta_beca?' · acepta beca':''} · ${k.nApoderados} apoderados · ${k.nNinos} niños</p></div>
           <div class="acts"><button class="sm ghost" id="editT">Editar taller</button></div>
         </div>
         <div class="cards" style="grid-template-columns:repeat(4,1fr)">
-          <div class="kpi ok"><div class="n">${CLP(k.pagado)}</div><div class="l">Pagado</div></div>
-          <div class="kpi warn"><div class="n">${CLP(k.pendiente)}</div><div class="l">Pendiente</div></div>
-          <div class="kpi"><div class="n">${k.nApoderados}</div><div class="l">Apoderados</div></div>
-          <div class="kpi accent"><div class="n">${k.nNinos}</div><div class="l">Niños</div></div>
+          <div class="kpi ok"><div class="n">${CLP(k.pagado)}</div><div class="l">Recaudado total</div></div>
+          <div class="kpi warn"><div class="n">${CLP(k.pendiente)}</div><div class="l">Pendiente total</div></div>
+          <div class="kpi"><div class="n">${CLP(k.recaudadoMes)}</div><div class="l">Pagos de ${esc(k.mesLabel)}</div></div>
+          <div class="kpi accent"><div class="n">${k.avance.mes}/${k.avance.n}</div><div class="l">${esc(k.avance.label)}</div></div>
         </div>
 
-        <div class="rowtop"><h3 style="margin:0">Apoderados del taller</h3><button class="plus sm" id="addAp">+ Agregar apoderados</button></div>
-        <table><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th>Ajustes</th><th class="right">Pagado / Pend.</th><th>Acciones</th></tr></thead><tbody>${roster}</tbody></table>
-
-        <div class="panel">
-          <h3>Cobros por mes</h3>
-          <div class="bar">
-            <div><label>Mes</label><select id="perSel">${perOpts}</select></div>
-            <div><label>Filtro</label><div class="seg" id="seg">
-              <button data-f="all" class="${f==='all'?'on':''}">Todos</button>
-              <button data-f="pending" class="${f==='pending'?'on':''}">Pendientes</button>
-              <button data-f="paid" class="${f==='paid'?'on':''}">Pagados</button>
-            </div></div>
-          </div>
-          <table><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${cobros}</tbody></table>
-        </div>`;
+        <div class="rowtop"><h3 style="margin:0">Cobros por mes</h3><button class="plus sm" id="addAp">+ Agregar apoderados</button></div>
+        <div class="bar">
+          <div><label>Mes</label><select id="perSel">${perOpts}</select></div>
+          <div><label>Filtro</label><div class="seg" id="seg">
+            <button data-f="all" class="${f==='all'?'on':''}">Todos</button>
+            <button data-f="pending" class="${f==='pending'?'on':''}">Pendientes</button>
+            <button data-f="paid" class="${f==='paid'?'on':''}">Pagados</button>
+          </div></div>
+        </div>
+        <table><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${cobros}</tbody></table>`;
       $('back').onclick = ()=>setTab('talleres');
       $('editT').onclick = ()=>tallerModal(t);
       $('addAp').onclick = ()=>addApoderadosModal(t, (d.apoderados||[]).map((a)=>a.apoderado_id));
       $('perSel').onchange = (e)=>renderTaller(e.target.value, undefined);
       document.querySelectorAll('#seg button').forEach((b)=>b.onclick=()=>renderTaller(undefined, b.dataset.f));
       document.querySelectorAll('[data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
-      document.querySelectorAll('button[data-cfg]').forEach((b)=>b.onclick=()=>configModal(t, b.dataset.cfg));
-      document.querySelectorAll('button[data-quitar]').forEach((b)=>b.onclick=async()=>{
-        if(!confirm('¿Quitar este apoderado del taller? Se conservan sus cuotas pagadas.')) return;
-        const r = await post('/api/pagos/admin/membresia',{ op:'remove', taller:t.id, apoderado:b.dataset.quitar });
-        if(r.ok) renderTaller(); else alert('Error');
-      });
       bindRowActions(()=>renderTaller());
     }
 
@@ -316,7 +296,7 @@
           const pause = r.estado==='paused'?`<button class="sm ghost" data-cobro="unpause" data-id="${esc(r.id)}">Reactivar</button>`:`<button class="sm ghost" data-cobro="pause" data-id="${esc(r.id)}">Pausar</button>`;
           acts = `<div class="acts">${wa}<button class="sm ghost" data-link="${esc(r.payLink)}">Copiar</button>${pause}<button class="sm danger" data-cobro="delete" data-id="${esc(r.id)}">Eliminar</button></div>`;
         }
-        return `<tr><td>${esc(r.apoderado)}<br><span class="muted" style="font-size:12px">${esc(r.email||'')}</span></td>
+        return `<tr><td><a data-ap="${esc(r.apoderado_id)}">${esc(r.apoderado)}</a><br><span class="muted" style="font-size:12px">${esc(r.email||'')}</span></td>
           <td class="hide">${esc(r.alumnos||'—')} <span class="muted">(${r.n_alumnos})</span></td>
           <td class="right">${CLP(r.monto)}</td><td>${estadoPill(r)}</td><td>${acts}</td></tr>`;
       }).join('');
@@ -376,35 +356,48 @@
         const r = await post('/api/pagos/admin/membresia', payload);
         const j = await r.json().catch(()=>null);
         if(!r.ok){ $('cErr').textContent=(j&&j.error)||'Error.'; return; }
-        closeModal(); renderTaller();
+        closeModal(); if(VIEW&&VIEW.type==='apoderado') renderApoderado(); else renderTaller();
       };
     }
 
     /* ===================== APODERADOS (lista global) ===================== */
+    let APS = [];
+    const estadoChip = (a) => {
+      if(a.estado==='pausado') return '<span class="pill pause">Pausado</span>';
+      if(a.estado==='activo') return `<span class="pill ok">Activo</span>${a.n_talleres>1?` <span class="muted" style="font-size:12px">· ${a.n_talleres} talleres</span>`:''}`;
+      if(a.estado==='finalizado') return '<span class="pill pend">Finalizó taller</span>';
+      return '<span class="pill pause">Sin taller</span>';
+    };
     async function renderApoderados() {
       const d = await (await api('/api/pagos/admin/apoderados')).json();
-      const rows = (d.apoderados||[]).map((a)=>`
+      APS = d.apoderados||[];
+      $('view').innerHTML = `
+        <div class="rowtop"><div><h2 style="margin:0">Apoderados</h2><p class="sub">Sección global · editar un apoderado lo afecta en todos sus talleres</p></div><button class="plus" id="newAp">+ Agregar apoderado</button></div>
+        <input id="apSearch" type="text" placeholder="Buscar por nombre o RUT…" style="max-width:320px; margin-bottom:12px" />
+        <table><thead><tr><th>Apoderado</th><th class="hide">RUT</th><th class="hide">Niños/as</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="apBody"></tbody></table>`;
+      $('newAp').onclick = ()=>apoderadoModal(null);
+      $('apSearch').oninput = (e)=>drawApoderados(e.target.value);
+      drawApoderados('');
+    }
+    function drawApoderados(q) {
+      const norm = (s)=>String(s||'').toLowerCase();
+      const qq = norm(q).replace(/[.\-\s]/g,'');
+      const list = APS.filter((a)=>!qq || norm(a.nombre).includes(norm(q)) || norm(a.rut).replace(/[.\-\s]/g,'').includes(qq) || norm(a.email).includes(norm(q)));
+      $('apBody').innerHTML = list.map((a)=>`
         <tr>
-          <td><a data-ap="${esc(a.id)}">${esc(a.nombre)}</a>${a.activo?'':' <span class="pill pause">Pausado</span>'} ${alertPill(a.alerta)}<br><span class="muted" style="font-size:12px">${esc(a.email)}</span></td>
+          <td><a data-ap="${esc(a.id)}">${esc(a.nombre)}</a> ${alertPill(a.alerta)}<br><span class="muted" style="font-size:12px">${esc(a.email)}</span></td>
           <td class="hide">${esc(a.rutFmt||'—')}</td>
           <td class="hide">${esc(a.alumnos||'—')} <span class="muted">(${a.n_alumnos})</span></td>
-          <td>${(a.talleres||'').split(' · ').filter(Boolean).map((n)=>`<span class="chip">${esc(n)}</span>`).join('')||'<span class="muted">—</span>'}</td>
-          <td class="right"><span class="muted">${CLP(a.pagado)}</span> / <b>${CLP(a.pendiente)}</b></td>
+          <td>${estadoChip(a)}</td>
           <td><div class="acts">
             <button class="sm ghost" data-ap="${esc(a.id)}">Ver</button>
-            <button class="sm ghost" data-op="${a.activo?'pause':'activate'}" data-id="${esc(a.id)}">${a.activo?'Pausar':'Activar'}</button>
-            <button class="sm danger" data-op="delete" data-id="${esc(a.id)}">Eliminar</button>
+            ${a.deletable?`<button class="sm danger" data-del="${esc(a.id)}">Eliminar</button>`:''}
           </div></td>
-        </tr>`).join('') || '<tr><td colspan="6" class="muted">Sin apoderados. Agrega el primero o carga datos de ejemplo (pestaña Talleres).</td></tr>';
-      $('view').innerHTML = `
-        <div class="rowtop"><h2 style="margin:0">Apoderados</h2><button class="plus" id="newAp">+ Agregar apoderado</button></div>
-        <table><thead><tr><th>Apoderado</th><th class="hide">RUT</th><th class="hide">Niños/as</th><th>Talleres</th><th class="right">Pagado / Pend.</th><th>Acciones</th></tr></thead><tbody>${rows}</tbody></table>`;
-      document.querySelectorAll('[data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
-      $('newAp').onclick = ()=>apoderadoModal(null);
-      document.querySelectorAll('button[data-op]').forEach((b)=>b.onclick=async()=>{
-        const op=b.dataset.op;
-        if(op==='delete'&&!confirm('¿Eliminar este apoderado y TODO su historial (incluye pagos)?')) return;
-        const r=await post('/api/pagos/admin/apoderado',{ op, id:b.dataset.id });
+        </tr>`).join('') || `<tr><td colspan="5" class="muted">${APS.length?'Sin resultados.':'Sin apoderados. Agrega el primero o carga datos de ejemplo (pestaña Talleres).'}</td></tr>`;
+      document.querySelectorAll('#apBody [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
+      document.querySelectorAll('#apBody button[data-del]').forEach((b)=>b.onclick=async()=>{
+        if(!confirm('¿Eliminar este apoderado? Solo se permite si no tiene pagos ni talleres.')) return;
+        const r=await post('/api/pagos/admin/apoderado',{ op:'delete', id:b.dataset.del });
         if(r.ok) renderApoderados(); else alert((await r.json().catch(()=>({}))).error||'Error'); });
     }
 
@@ -418,6 +411,7 @@
       const a = ap||{ nombre:'', email:'', telefono:'', rut:'' };
       const ninos = ap ? (ap._alumnos||[]).map((x)=>x.nombre).join(', ') : '';
       modal(`<h2>${ap?'Editar apoderado':'Nuevo apoderado'}</h2>
+        <p class="sub">${ap?'Edición global: afecta al apoderado en todos sus talleres.':'Se crea en la lista global; puedes inscribirlo en talleres abajo.'}</p>
         <div class="grid2" style="margin-top:8px">
           <div><label>Nombre</label><input id="pN" value="${esc(a.nombre)}" placeholder="Juan Pérez" /></div>
           <div><label>Email (real, para que Flow acepte el pago)</label><input id="pE" value="${esc(a.email)}" ${ap?'disabled title="El email identifica al apoderado"':''} placeholder="juan@email.com" /></div>
@@ -450,11 +444,21 @@
           const wa = (c.estado!=='paid'&&c.estado!=='exento'&&a.telefono)?`<a href="${esc(waLink(a.telefono, waMsg(a.nombre,c.periodoLabel,c.payLink,c.monto)))}" target="_blank"><button class="sm wa">WhatsApp</button></a>`:'';
           return `<tr><td>${esc(c.periodoLabel)}</td><td class="hide">${esc(c.vencimiento)}</td><td class="right">${CLP(c.monto)}</td><td>${estadoPill(c)}</td><td>${c.paid_at?fecha(c.paid_at)+(c.flow_order?` · Flow #${esc(c.flow_order)}`:''):'<span class="muted">—</span>'}</td><td><div class="acts">${comp}${wa}</div></td></tr>`;
         }).join('');
+        const tj = esc(JSON.stringify(g.taller));
+        const hayPend = g.cobros.some((c)=>c.estado==='pending'||c.estado==='overdue');
+        const hayPaus = g.cobros.some((c)=>c.estado==='paused');
+        const accionesTaller = g.inscrito ? `<div class="acts" style="margin-top:8px">
+            <button class="sm ghost" data-cfg='${tj}'>Beca / Descuento</button>
+            ${hayPend?`<button class="sm ghost" data-pausar='${tj}'>Pausar cobros</button>`:''}
+            ${hayPaus?`<button class="sm ghost" data-reactivar='${tj}'>Reactivar</button>`:''}
+            <button class="sm danger" data-quitar='${tj}'>Quitar del taller</button>
+          </div>` : '';
         return `<div class="panel">
           <div class="rowtop"><div><h3 style="margin:0">${esc(g.taller_nombre)} ${g.inscrito?'':'<span class="pill pause">ya no inscrito</span>'}</h3>
             <p class="sub">${g.membresia?('Niños: '+esc(g.membresia.alumnos||'—')+' · '+(ajustePills(g.membresia)||'sin ajustes')):'Historial (sin membresía activa)'}</p></div>
             <div class="muted" style="font-size:13px">Pagado ${CLP(g.pagado)} · Pend. ${CLP(g.pendiente)}</div></div>
           <table><thead><tr><th>Mes</th><th class="hide">Vence</th><th class="right">Monto</th><th>Estado</th><th>Fecha de pago</th><th></th></tr></thead><tbody>${cuotas}</tbody></table>
+          ${accionesTaller}
         </div>`;
       }).join('') || '<div class="panel"><p class="muted">Este apoderado aún no está inscrito en ningún taller. Usa “+ Agregar a taller”.</p></div>';
 
@@ -473,6 +477,15 @@
       $('editAp').onclick = ()=>apoderadoModal(a);
       $('addToT').onclick = ()=>addToTallerModal(a.id, (d.grupos||[]).filter((g)=>g.inscrito).map((g)=>g.taller_id));
       document.querySelectorAll('button[data-comp]').forEach((b)=>b.onclick=()=>comprobante(b.dataset.comp));
+      document.querySelectorAll('button[data-cfg]').forEach((b)=>b.onclick=()=>configModal(JSON.parse(b.dataset.cfg), VIEW.id));
+      document.querySelectorAll('button[data-pausar]').forEach((b)=>b.onclick=()=>membresiaOp('pausar', JSON.parse(b.dataset.pausar).id, '¿Pausar los cobros pendientes de este apoderado en este taller?'));
+      document.querySelectorAll('button[data-reactivar]').forEach((b)=>b.onclick=()=>membresiaOp('reactivar', JSON.parse(b.dataset.reactivar).id, '¿Reactivar los cobros pausados?'));
+      document.querySelectorAll('button[data-quitar]').forEach((b)=>b.onclick=()=>membresiaOp('remove', JSON.parse(b.dataset.quitar).id, '¿Quitar del taller? Se conservan las cuotas pagadas como historial.'));
+    }
+    async function membresiaOp(op, tallerId, confirmMsg) {
+      if(confirmMsg && !confirm(confirmMsg)) return;
+      const r = await post('/api/pagos/admin/membresia',{ op, taller:tallerId, apoderado:VIEW.id });
+      if(r.ok) renderApoderado(); else alert((await r.json().catch(()=>({}))).error||'Error');
     }
 
     async function addToTallerModal(apId, yaIds) {
