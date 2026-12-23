@@ -1,23 +1,47 @@
-/* POST /api/pagos/admin/apoderado
-   Header  x-admin-secret: <secreto>
-   Body:   { nombre, email, telefono?, activo?, alumnos: [{ nombre, curso? }] }
+/* /api/pagos/admin/apoderado   (header x-admin-secret)
 
-   Alta/actualización de un apoderado y su set de hijos. En la Fase 1 sirve para
-   cargar datos a mano / de prueba; en la Fase 2 el importador de la Google Sheet
-   reutiliza exactamente upsertApoderado(). Idempotente por email. */
+   GET  ?id=<apoderadoId>                 → detalle + alumnos + historial de cobros
+   POST { op:'save', taller, nombre, email, telefono?, rut?, alumnos:[{nombre,curso?}] }
+   POST { op:'pause'|'activate', id }     → pausar/reactivar (no se le generan cobros nuevos)
+   POST { op:'delete', id }               → eliminar apoderado + alumnos + sus cobros
+
+   'save' es idempotente por taller+email; en la Fase 2 el importador de la Sheet
+   reutiliza upsertApoderado(). */
 
 import { json } from '../../../_lib/flow.js';
 import { requireAdmin } from '../../../_lib/admin-auth.js';
-import { upsertApoderado, isValidRut } from '../../../_lib/pagos.js';
+import { upsertApoderado, isValidRut, getTaller, periodLabel, signLink } from '../../../_lib/pagos.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export async function onRequest({ request, env }) {
-  if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
   if (!env.ORDERS_DB) return json({ error: 'D1 no disponible.' }, 503);
-
   const denied = requireAdmin(request, env);
   if (denied) return denied;
+  const db = env.ORDERS_DB;
+
+  // ---- Detalle de un apoderado ----
+  if (request.method === 'GET') {
+    const id = new URL(request.url).searchParams.get('id') || '';
+    if (!id) return json({ error: 'Falta id.' }, 400);
+    const ap = await db.prepare('SELECT * FROM apoderados WHERE id = ?').bind(id).first();
+    if (!ap) return json({ error: 'No encontrado.' }, 404);
+    const alumnos = (await db.prepare('SELECT nombre, curso, activo FROM alumnos WHERE apoderado_id = ?').bind(id).all()).results || [];
+    const cobros = (await db.prepare('SELECT id, periodo, n_alumnos, alumnos, monto, estado, paid_at FROM cobros WHERE apoderado_id = ? ORDER BY periodo DESC').bind(id).all()).results || [];
+    const origin = new URL(request.url).origin;
+    const rows = await Promise.all(
+      cobros.map(async (c) => ({
+        ...c,
+        periodoLabel: periodLabel(c.periodo),
+        payLink: env.PAGOS_LINK_SECRET ? origin + '/animakids/pagos?c=' + encodeURIComponent(await signLink(env.PAGOS_LINK_SECRET, c.id)) : null,
+      }))
+    );
+    const pagado = cobros.filter((c) => c.estado === 'paid').reduce((s, c) => s + Number(c.monto), 0);
+    const pendiente = cobros.filter((c) => c.estado !== 'paid').reduce((s, c) => s + Number(c.monto), 0);
+    return json({ ok: true, apoderado: ap, alumnos, cobros: rows, resumen: { pagado, pendiente } });
+  }
+
+  if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
 
   let body;
   try {
@@ -25,6 +49,30 @@ export async function onRequest({ request, env }) {
   } catch {
     return json({ error: 'JSON inválido.' }, 400);
   }
+  const op = String(body?.op || 'save');
+
+  // ---- Pausar / reactivar / eliminar ----
+  if (op === 'pause' || op === 'activate') {
+    const id = String(body?.id || '');
+    if (!id) return json({ error: 'Falta id.' }, 400);
+    await db.prepare('UPDATE apoderados SET activo = ?, updated_at = ? WHERE id = ?').bind(op === 'pause' ? 0 : 1, new Date().toISOString(), id).run();
+    return json({ ok: true });
+  }
+  if (op === 'delete') {
+    const id = String(body?.id || '');
+    if (!id) return json({ error: 'Falta id.' }, 400);
+    await db.batch([
+      db.prepare('DELETE FROM cobros WHERE apoderado_id = ?').bind(id),
+      db.prepare('DELETE FROM alumnos WHERE apoderado_id = ?').bind(id),
+      db.prepare('DELETE FROM apoderados WHERE id = ?').bind(id),
+    ]);
+    return json({ ok: true });
+  }
+
+  // ---- Alta / actualización ----
+  const tallerId = String(body?.taller || '').trim();
+  if (!tallerId) return json({ error: 'Falta el taller.' }, 400);
+  if (!(await getTaller(db, tallerId))) return json({ error: 'Taller no encontrado.' }, 404);
 
   const nombre = String(body?.nombre || '').trim();
   const email = String(body?.email || '').trim().toLowerCase();
@@ -36,12 +84,12 @@ export async function onRequest({ request, env }) {
     .filter((a) => a.nombre);
   if (!alumnos.length) return json({ error: 'Agrega al menos un alumno/a.' }, 400);
 
-  // RUT opcional, pero si viene debe ser válido (necesario para el portal por RUT).
   const rut = body?.rut ? String(body.rut).trim() : '';
   if (rut && !isValidRut(rut)) return json({ error: 'RUT inválido. Revisa el dígito verificador.' }, 400);
 
   try {
-    const r = await upsertApoderado(env.ORDERS_DB, {
+    const r = await upsertApoderado(db, {
+      taller_id: tallerId,
       nombre,
       email,
       telefono: body?.telefono ? String(body.telefono).replace(/[^\d]/g, '') : null,

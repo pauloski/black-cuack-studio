@@ -5,7 +5,7 @@
    server-side sumando los cobros reales (nunca se confía en el navegador). */
 
 import { flowPost, json } from '../../_lib/flow.js';
-import { lookupByRut, pendingCobrosByIds, isValidRut, periodLabel } from '../../_lib/pagos.js';
+import { pendingCobrosForRut, isValidRut, periodLabel } from '../../_lib/pagos.js';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
@@ -24,11 +24,8 @@ export async function onRequest({ request, env }) {
   const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
   if (!ids.length) return json({ error: 'Selecciona al menos una mensualidad.' }, 400);
 
-  const found = await lookupByRut(env.ORDERS_DB, rut);
-  if (!found) return json({ error: 'No encontramos ese RUT.' }, 404);
-
-  // Solo cobros pendientes que REALMENTE pertenecen a este apoderado.
-  const cobros = await pendingCobrosByIds(env.ORDERS_DB, found.apoderado.id, ids);
+  // Solo cobros pendientes que REALMENTE pertenecen a ese RUT.
+  const cobros = await pendingCobrosForRut(env.ORDERS_DB, rut, ids);
   if (!cobros.length) return json({ error: 'Esas mensualidades ya están pagadas o no existen.' }, 409);
 
   const amount = cobros.reduce((s, c) => s + Number(c.monto), 0);
@@ -43,10 +40,10 @@ export async function onRequest({ request, env }) {
     subject: ('Mensualidades ' + periodos.map(periodLabel).join(', ') + ' · Taller Animakids').slice(0, 255),
     currency: 'CLP',
     amount,
-    email: found.apoderado.email,
+    email: cobros[0].apoderado_email,
     urlConfirmation: origin + '/api/pagos/confirm',
     urlReturn: origin + '/api/pagos/return',
-    optional: JSON.stringify({ cobros: cobros.map((c) => c.id), apoderado: found.apoderado.nombre }),
+    optional: JSON.stringify({ cobros: cobros.map((c) => c.id), apoderado: cobros[0].apoderado_nombre }),
   };
 
   let created;

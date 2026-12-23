@@ -25,7 +25,7 @@ export async function onRequest({ request, env }) {
   if (!found) return json({ ok: true, encontrado: false });
 
   const pendientes = found.cobros
-    .filter((c) => c.estado !== 'paid')
+    .filter((c) => c.estado === 'pending' || c.estado === 'overdue')
     .map((c) => ({
       id: c.id, periodo: c.periodo, periodoLabel: periodLabel(c.periodo),
       alumnos: c.alumnos, nAlumnos: c.n_alumnos, monto: c.monto, estado: c.estado,
@@ -39,8 +39,8 @@ export async function onRequest({ request, env }) {
     JSON.stringify({
       ok: true,
       encontrado: true,
-      apoderado: found.apoderado.nombre,
-      rut: formatRut(found.apoderado.rut),
+      apoderado: found.nombre,
+      rut: formatRut(found.rut),
       pendientes,
       pagados,
     }),

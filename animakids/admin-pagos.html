@@ -8,116 +8,84 @@
   <style>
     :root {
       --bg: #0f1117; --card: #171a23; --line: #272b38; --fg: #f3f4f6; --muted: #9aa3b2;
-      --brand: #ffcc3f; --brand-ink: #2a2300; --ok: #34d399; --warn: #fbbf24; --bad: #f87171;
+      --brand: #ffcc3f; --brand-ink: #2a2300; --ok: #34d399; --warn: #fbbf24; --bad: #f87171; --accent: #60a5fa;
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    .wrap { max-width: 1000px; margin: 0 auto; padding: 24px 16px 60px; }
-    h1 { font-size: 22px; margin: 0 0 2px; }
-    .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 22px 16px 70px; }
+    h1 { font-size: 21px; margin: 0; } h2 { font-size: 16px; margin: 0 0 12px; }
+    .sub { color: var(--muted); margin: 2px 0 0; font-size: 13px; }
     .gate { max-width: 360px; margin: 10vh auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px; }
-    input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0d0f15; color: var(--fg); font-size: 15px; }
-    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 5px; }
-    button { border: 0; border-radius: 10px; padding: 11px 14px; font-size: 14px; font-weight: 700; background: var(--brand); color: var(--brand-ink); cursor: pointer; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0d0f15; color: var(--fg); font-size: 15px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+    button { border: 0; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 700; background: var(--brand); color: var(--brand-ink); cursor: pointer; }
     button.ghost { background: transparent; border: 1px solid var(--line); color: var(--fg); font-weight: 600; }
-    button.sm { padding: 7px 10px; font-size: 13px; }
-    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0 22px; }
-    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-    .kpi .n { font-size: 24px; font-weight: 800; }
-    .kpi .l { color: var(--muted); font-size: 13px; }
+    button.sm { padding: 6px 10px; font-size: 12.5px; }
+    button.danger { background: transparent; border: 1px solid var(--bad); color: var(--bad); }
+    button:disabled { opacity: .5; cursor: default; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .topbar .tsel { display: flex; gap: 8px; align-items: center; }
+    .topbar select { width: auto; min-width: 190px; }
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+    .tabs button { background: transparent; color: var(--muted); border-radius: 0; border-bottom: 2px solid transparent; padding: 10px 14px; font-weight: 700; }
+    .tabs button.on { color: var(--fg); border-bottom-color: var(--brand); }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 15px; }
+    .kpi .n { font-size: 22px; font-weight: 800; } .kpi .l { color: var(--muted); font-size: 12.5px; }
     .kpi.ok .n { color: var(--ok); } .kpi.warn .n { color: var(--warn); }
-    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
-    .bar > div { flex: 0 0 auto; }
+    .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 14px; }
     table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: middle; }
-    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13.5px; vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; }
     tr:last-child td { border-bottom: 0; }
-    .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+    .pill { display: inline-block; font-size: 11.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
     .pill.ok { background: rgba(52,211,153,.16); color: var(--ok); }
     .pill.pend { background: rgba(251,191,36,.16); color: var(--warn); }
     .pill.over { background: rgba(248,113,113,.16); color: var(--bad); }
+    .pill.pause { background: rgba(148,163,184,.18); color: #cbd5e1; }
     .acts { display: flex; gap: 6px; flex-wrap: wrap; }
-    .muted { color: var(--muted); }
-    .right { text-align: right; }
-    details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 22px; }
-    summary { cursor: pointer; font-weight: 700; }
+    .muted { color: var(--muted); } .right { text-align: right; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-top: 18px; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .err { color: var(--bad); font-size: 13px; min-height: 18px; }
+    .err { color: var(--bad); font-size: 13px; min-height: 18px; margin: 6px 0 0; }
     .ok-msg { color: var(--ok); font-size: 13px; min-height: 18px; }
-    @media (max-width: 640px) { .kpis { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } th.hide, td.hide { display: none; } }
+    a { color: var(--accent); }
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; z-index: 10; }
+    .modal { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; max-width: 560px; width: 100%; max-height: 86vh; overflow: auto; }
+    .close { float: right; }
+    @media (max-width: 680px) { .kpis { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } th.hide, td.hide { display: none; } }
   </style>
 </head>
 <body>
-  <!-- Puerta de acceso -->
   <section class="gate" id="gate">
     <h1>Panel de cobros</h1>
     <p class="sub">Acceso interno · Taller Animakids</p>
     <label>Clave de administración</label>
     <input id="secret" type="password" placeholder="x-admin-secret" autocomplete="current-password" />
     <p class="err" id="gateErr"></p>
-    <button id="enter" style="width:100%">Entrar</button>
+    <button id="enter" style="width:100%; margin-top:12px">Entrar</button>
   </section>
 
-  <!-- Panel -->
   <main class="wrap" id="panel" hidden>
-    <div class="bar" style="justify-content:space-between">
+    <div class="topbar">
       <div><h1>Cobros mensuales</h1><p class="sub">Taller Animakids · monitoreo interno</p></div>
-      <div><button class="ghost sm" id="logout">Salir</button></div>
-    </div>
-
-    <div class="kpis">
-      <div class="kpi ok"><div class="n" id="kAcum">—</div><div class="l">Acumulado pagado</div></div>
-      <div class="kpi warn"><div class="n" id="kPend">—</div><div class="l">Pendiente por cobrar</div></div>
-      <div class="kpi"><div class="n" id="kN">—</div><div class="l">Cobros totales</div></div>
-    </div>
-
-    <div class="bar">
-      <div>
-        <label>Mes</label>
-        <select id="periodo"></select>
-      </div>
-      <div>
-        <label>Generar cobros de un mes</label>
-        <div style="display:flex; gap:8px">
-          <input id="genPeriodo" placeholder="2027-03" style="width:130px" />
-          <button id="gen" class="sm">Generar</button>
-        </div>
-      </div>
-      <div style="align-self:end">
-        <span class="err" id="genMsg"></span>
+      <div class="tsel">
+        <label style="margin:0">Taller</label>
+        <select id="tallerSel"></select>
+        <button class="ghost sm" id="logout">Salir</button>
       </div>
     </div>
 
-    <table id="tbl">
-      <thead>
-        <tr>
-          <th>Apoderado</th>
-          <th class="hide">Niños/as</th>
-          <th class="right">Monto</th>
-          <th>Estado</th>
-          <th>Acciones</th>
-        </tr>
-      </thead>
-      <tbody id="rows"><tr><td colspan="5" class="muted">Cargando…</td></tr></tbody>
-    </table>
+    <div class="tabs">
+      <button data-tab="resumen" class="on">Resumen</button>
+      <button data-tab="apoderados">Apoderados</button>
+      <button data-tab="taller">Taller</button>
+    </div>
 
-    <!-- Alta manual / de prueba (Fase 2: lo hará el importador de la Google Sheet) -->
-    <details>
-      <summary>Agregar apoderado (manual / prueba)</summary>
-      <p class="sub" style="margin-top:10px">Para hermanos, agrega varios niños separados por coma. El monto se calcula solo (mensualidad × nº de niños).</p>
-      <div class="grid2">
-        <div><label>Nombre apoderado</label><input id="apNombre" placeholder="Juan Pérez" /></div>
-        <div><label>Email</label><input id="apEmail" placeholder="juan@email.com" /></div>
-        <div><label>Teléfono (569…)</label><input id="apTel" placeholder="56912345678" /></div>
-        <div><label>RUT (para el portal por RUT)</label><input id="apRut" placeholder="12.345.678-9" /></div>
-        <div><label>Niños/as (coma)</label><input id="apAlumnos" placeholder="Sofía, Mateo" /></div>
-      </div>
-      <div style="margin-top:12px; display:flex; gap:10px; align-items:center">
-        <button id="apSave" class="sm">Guardar apoderado</button>
-        <span class="ok-msg" id="apMsg"></span>
-      </div>
-    </details>
+    <div id="view"></div>
   </main>
+
+  <div id="modalRoot"></div>
 
   <script>
     const CLP = (n) => '$' + Number(n || 0).toLocaleString('es-CL');
@@ -125,115 +93,299 @@
     const $ = (id) => document.getElementById(id);
     const KEY = 'bq_pagos_admin';
     let secret = sessionStorage.getItem(KEY) || '';
+    let TALLER = '';       // id del taller activo
+    let TAB = 'resumen';
 
-    const api = (path, opts = {}) =>
-      fetch(path, { ...opts, headers: { 'x-admin-secret': secret, ...(opts.headers || {}) } });
+    const api = (path, opts = {}) => fetch(path, { ...opts, headers: { 'x-admin-secret': secret, ...(opts.headers || {}) } });
+    const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const waLink = (tel, text) => 'https://wa.me/' + String(tel || '').replace(/[^\d]/g, '') + '?text=' + encodeURIComponent(text);
+
+    function modal(html) {
+      $('modalRoot').innerHTML = `<div class="overlay" id="ov"><div class="modal"><button class="ghost sm close" id="mc">Cerrar</button>${html}</div></div>`;
+      $('mc').onclick = closeModal;
+      $('ov').onclick = (e) => { if (e.target.id === 'ov') closeModal(); };
+    }
+    const closeModal = () => ($('modalRoot').innerHTML = '');
 
     async function enter() {
       secret = $('secret').value.trim();
       if (!secret) return;
-      $('gateErr').textContent = '';
       const r = await api('/api/pagos/admin/dashboard');
       if (r.status === 401) { $('gateErr').textContent = 'Clave incorrecta.'; return; }
       if (!r.ok) { $('gateErr').textContent = 'No disponible (revisa configuración).'; return; }
       sessionStorage.setItem(KEY, secret);
       $('gate').hidden = true; $('panel').hidden = false;
-      renderDash(await r.json());
+      const d = await r.json();
+      TALLER = d.taller ? d.taller.id : '';
+      renderTallerSel(d.talleres || []);
+      render();
     }
 
-    function waLink(tel, text) {
-      const t = String(tel || '').replace(/[^\d]/g, '');
-      return 'https://wa.me/' + t + '?text=' + encodeURIComponent(text);
+    function renderTallerSel(talleres) {
+      const sel = $('tallerSel');
+      if (!talleres.length) { sel.innerHTML = '<option value="">(crea un taller)</option>'; return; }
+      sel.innerHTML = talleres.map((t) => `<option value="${esc(t.id)}" ${t.id === TALLER ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('');
+      sel.onchange = (e) => { TALLER = e.target.value; render(); };
     }
 
-    function rowActions(r) {
-      const pagado = r.estado === 'paid';
-      if (pagado) return `<span class="muted">—</span>`;
-      const msg =
-        `Hola ${r.apoderado} 👋 Te comparto el link para pagar la mensualidad de ${r.periodo} del Taller Animakids` +
-        (r.alumnos ? ' (' + r.alumnos + ')' : '') + `: ${r.payLink} · Total ${CLP(r.monto)}. ¡Gracias!`;
-      const wa = r.telefono ? `<a href="${esc(waLink(r.telefono, msg))}" target="_blank" rel="noopener"><button class="sm">WhatsApp</button></a>` : '';
-      return `<div class="acts">${wa}<button class="sm ghost" data-link="${esc(r.payLink)}">Copiar link</button></div>`;
+    function render() {
+      document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === TAB));
+      if (!TALLER && TAB !== 'taller') { $('view').innerHTML = `<div class="panel"><p class="muted">No hay talleres todavía. Ve a la pestaña <b>Taller</b> para crear uno o cargar datos demo.</p></div>`; return; }
+      if (TAB === 'resumen') return renderResumen();
+      if (TAB === 'apoderados') return renderApoderados();
+      if (TAB === 'taller') return renderTalleres();
     }
 
-    function renderDash(d) {
-      $('kAcum').textContent = CLP(d.kpis.acumulado);
-      $('kPend').textContent = CLP(d.kpis.pendiente);
-      $('kN').textContent = d.kpis.n;
+    /* ---------------- RESUMEN ---------------- */
+    async function renderResumen(periodo) {
+      const r = await api('/api/pagos/admin/dashboard?taller=' + encodeURIComponent(TALLER) + (periodo ? '&periodo=' + periodo : ''));
+      const d = await r.json();
+      const t = d.taller;
+      $('view').innerHTML = `
+        <div class="kpis">
+          <div class="kpi ok"><div class="n">${CLP(d.kpis.acumulado)}</div><div class="l">Acumulado pagado</div></div>
+          <div class="kpi warn"><div class="n">${CLP(d.kpis.pendiente)}</div><div class="l">Pendiente por cobrar</div></div>
+          <div class="kpi"><div class="n">${d.kpis.n}</div><div class="l">Cobros del taller</div></div>
+        </div>
+        <div class="bar">
+          <div><label>Mes</label><select id="perSel">${(d.periodos || []).map((p) => `<option value="${p.periodo}" ${p.periodo === d.periodo ? 'selected' : ''}>${esc(p.periodoLabel)} — ${p.pagados}/${p.n} pagados · pend. ${CLP(p.pendiente)}</option>`).join('') || '<option value="">(sin cobros)</option>'}</select></div>
+          <div><label>Generar cobros</label><div style="display:flex; gap:8px"><input id="genPer" placeholder="${esc(t.mes_inicio)}" style="width:120px" /><button id="genMes" class="sm">Mes</button><button id="genAll" class="ghost sm">Todo el taller</button></div></div>
+          <div style="align-self:end"><span class="err" id="genMsg"></span></div>
+        </div>
+        <p class="sub" style="margin-bottom:10px">${esc(t.nombre)} · ${esc(t.mes_inicio)} a ${esc(t.mes_fin)} · ${CLP(t.monto)}/niño por mes</p>
+        <table><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody id="rows">${rowsHtml(d.rows)}</tbody></table>`;
+      $('perSel').onchange = (e) => renderResumen(e.target.value);
+      $('genMes').onclick = () => generar($('genPer').value.trim());
+      $('genAll').onclick = () => generar('');
+      bindRowActions(() => renderResumen($('perSel') ? $('perSel').value : ''));
+    }
 
-      const sel = $('periodo');
-      sel.innerHTML = (d.periodos || []).map((p) =>
-        `<option value="${esc(p.periodo)}" ${p.periodo === d.periodo ? 'selected' : ''}>${esc(p.periodoLabel)} — ${p.pagados}/${p.n} pagados · pend. ${CLP(p.pendiente)}</option>`
-      ).join('') || '<option value="">(sin cobros aún)</option>';
-
-      const tb = $('rows');
-      if (!d.rows || !d.rows.length) {
-        tb.innerHTML = '<tr><td colspan="5" class="muted">No hay cobros en este mes. Usa “Generar” arriba.</td></tr>';
-        return;
-      }
-      tb.innerHTML = d.rows.map((r) => {
+    function rowsHtml(rows) {
+      if (!rows || !rows.length) return '<tr><td colspan="5" class="muted">No hay cobros en este mes. Usa “Generar”.</td></tr>';
+      return rows.map((r) => {
         const pill = r.estado === 'paid' ? '<span class="pill ok">Pagada</span>'
           : r.estado === 'overdue' ? '<span class="pill over">Morosa</span>'
+          : r.estado === 'paused' ? '<span class="pill pause">Pausada</span>'
           : '<span class="pill pend">Pendiente</span>';
-        return `<tr>
-          <td>${esc(r.apoderado)}<br><span class="muted" style="font-size:12px">${esc(r.email || '')}</span></td>
+        let acts = '<span class="muted">—</span>';
+        if (r.estado !== 'paid') {
+          const msg = `Hola ${r.apoderado} 👋 Link para pagar la mensualidad de ${r.periodo} del Taller Animakids${r.alumnos ? ' (' + r.alumnos + ')' : ''}: ${r.payLink} · Total ${CLP(r.monto)}. ¡Gracias!`;
+          const wa = r.telefono ? `<a href="${esc(waLink(r.telefono, msg))}" target="_blank" rel="noopener"><button class="sm">WhatsApp</button></a>` : '';
+          const pauseBtn = r.estado === 'paused'
+            ? `<button class="sm ghost" data-cobro="unpause" data-id="${esc(r.id)}">Reactivar</button>`
+            : `<button class="sm ghost" data-cobro="pause" data-id="${esc(r.id)}">Pausar</button>`;
+          acts = `<div class="acts">${wa}<button class="sm ghost" data-link="${esc(r.payLink)}">Copiar</button>${pauseBtn}<button class="sm danger" data-cobro="delete" data-id="${esc(r.id)}">Eliminar</button></div>`;
+        }
+        return `<tr><td>${esc(r.apoderado)}<br><span class="muted" style="font-size:12px">${esc(r.email || '')}</span></td>
           <td class="hide">${esc(r.alumnos || '—')} <span class="muted">(${r.n_alumnos})</span></td>
-          <td class="right">${CLP(r.monto)}</td>
-          <td>${pill}</td>
-          <td>${rowActions(r)}</td>
-        </tr>`;
+          <td class="right">${CLP(r.monto)}</td><td>${pill}</td><td>${acts}</td></tr>`;
       }).join('');
-
-      tb.querySelectorAll('button[data-link]').forEach((b) =>
-        b.addEventListener('click', async () => {
-          try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = '¡Copiado!'; setTimeout(() => (b.textContent = 'Copiar link'), 1500); }
-          catch { prompt('Copia el link:', b.dataset.link); }
-        })
-      );
     }
 
-    async function loadPeriodo(periodo) {
-      const r = await api('/api/pagos/admin/dashboard' + (periodo ? '?periodo=' + encodeURIComponent(periodo) : ''));
-      if (r.ok) renderDash(await r.json());
-    }
-
-    async function generar() {
-      const periodo = $('genPeriodo').value.trim();
-      $('genMsg').style.color = 'var(--bad)'; $('genMsg').textContent = '';
-      const r = await api('/api/pagos/admin/generate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ periodo }),
+    function bindRowActions(reload) {
+      document.querySelectorAll('button[data-link]').forEach((b) => b.onclick = async () => {
+        try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = '¡Copiado!'; setTimeout(() => (b.textContent = 'Copiar'), 1400); }
+        catch { prompt('Copia el link:', b.dataset.link); }
       });
-      const data = await r.json().catch(() => null);
-      if (!r.ok) { $('genMsg').textContent = (data && data.error) || 'Error al generar.'; return; }
+      document.querySelectorAll('button[data-cobro]').forEach((b) => b.onclick = async () => {
+        const op = b.dataset.cobro;
+        if (op === 'delete' && !confirm('¿Eliminar este cobro? (no se puede deshacer)')) return;
+        const r = await post('/api/pagos/admin/cobro', { op, id: b.dataset.id });
+        if (r.ok) reload(); else alert((await r.json().catch(() => ({}))).error || 'Error');
+      });
+    }
+
+    async function generar(periodo) {
+      $('genMsg').style.color = 'var(--bad)'; $('genMsg').textContent = '';
+      const r = await post('/api/pagos/admin/generate', { taller: TALLER, periodo });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { $('genMsg').textContent = (d && d.error) || 'Error.'; return; }
       $('genMsg').style.color = 'var(--ok)';
-      $('genMsg').textContent = `Listo: ${data.apoderados} apoderado(s) · ${CLP(data.montoUnit)}/niño.`;
-      await loadPeriodo(data.periodo);
-      $('periodo').value = data.periodo;
+      $('genMsg').textContent = `Listo: ${d.apoderados} apoderado(s) × ${d.periodos} mes(es).`;
+      renderResumen(periodo || '');
+    }
+
+    /* ---------------- APODERADOS ---------------- */
+    async function renderApoderados() {
+      const r = await api('/api/pagos/admin/apoderados?taller=' + encodeURIComponent(TALLER));
+      const d = await r.json();
+      const rows = (d.apoderados || []).map((a) => `
+        <tr>
+          <td><a href="#" data-det="${esc(a.id)}">${esc(a.nombre)}</a>${a.activo ? '' : ' <span class="pill pause">Pausado</span>'}<br><span class="muted" style="font-size:12px">${esc(a.email)}</span></td>
+          <td class="hide">${esc(a.rutFmt || '—')}</td>
+          <td class="hide">${esc(a.alumnos || '—')} <span class="muted">(${a.n_alumnos})</span></td>
+          <td class="right"><span class="ok">${CLP(a.pagado)}</span> / <span class="warn">${CLP(a.pendiente)}</span></td>
+          <td><div class="acts">
+            <button class="sm ghost" data-det="${esc(a.id)}">Ver</button>
+            <button class="sm ghost" data-ap="${a.activo ? 'pause' : 'activate'}" data-id="${esc(a.id)}">${a.activo ? 'Pausar' : 'Activar'}</button>
+            <button class="sm danger" data-ap="delete" data-id="${esc(a.id)}">Eliminar</button>
+          </div></td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">Sin apoderados en este taller. Agrega abajo o carga datos demo (pestaña Taller).</td></tr>';
+
+      $('view').innerHTML = `
+        <table><thead><tr><th>Apoderado</th><th class="hide">RUT</th><th class="hide">Niños/as</th><th class="right">Pagado / Pend.</th><th>Acciones</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+        <div class="panel">
+          <h2>Agregar apoderado</h2>
+          <p class="sub" style="margin-bottom:10px">Para hermanos, varios niños separados por coma. El monto se calcula solo (mensualidad del taller × nº de niños).</p>
+          <div class="grid2">
+            <div><label>Nombre apoderado</label><input id="apNombre" placeholder="Juan Pérez" /></div>
+            <div><label>Email</label><input id="apEmail" placeholder="juan@email.com" /></div>
+            <div><label>Teléfono (569…)</label><input id="apTel" placeholder="56912345678" /></div>
+            <div><label>RUT (para el portal por RUT)</label><input id="apRut" placeholder="12.345.678-9" /></div>
+            <div><label>Niños/as (coma)</label><input id="apAlumnos" placeholder="Sofía, Mateo" /></div>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:10px; align-items:center">
+            <button id="apSave">Guardar apoderado</button><span class="ok-msg" id="apMsg"></span>
+          </div>
+        </div>`;
+
+      document.querySelectorAll('[data-det]').forEach((el) => el.onclick = (e) => { e.preventDefault(); verApoderado(el.dataset.det); });
+      document.querySelectorAll('button[data-ap]').forEach((b) => b.onclick = async () => {
+        const op = b.dataset.ap;
+        if (op === 'delete' && !confirm('¿Eliminar este apoderado y TODOS sus cobros? (no se puede deshacer)')) return;
+        const r = await post('/api/pagos/admin/apoderado', { op, id: b.dataset.id });
+        if (r.ok) renderApoderados(); else alert((await r.json().catch(() => ({}))).error || 'Error');
+      });
+      $('apSave').onclick = guardarApoderado;
+    }
+
+    async function verApoderado(id) {
+      const r = await api('/api/pagos/admin/apoderado?id=' + encodeURIComponent(id));
+      const d = await r.json();
+      if (!r.ok) return alert(d.error || 'Error');
+      const a = d.apoderado;
+      const cobros = d.cobros.map((c) => {
+        const pill = c.estado === 'paid' ? '<span class="pill ok">Pagada</span>' : c.estado === 'paused' ? '<span class="pill pause">Pausada</span>' : c.estado === 'overdue' ? '<span class="pill over">Morosa</span>' : '<span class="pill pend">Pendiente</span>';
+        return `<tr><td>${esc(c.periodoLabel)}</td><td class="right">${CLP(c.monto)}</td><td>${pill}</td><td>${c.paid_at ? new Date(c.paid_at).toLocaleDateString('es-CL') : ''}</td></tr>`;
+      }).join('') || '<tr><td colspan="4" class="muted">Sin cobros.</td></tr>';
+      modal(`
+        <h2>${esc(a.nombre)}</h2>
+        <p class="sub">${esc(a.email)} · ${esc(a.telefono || 's/tel')} · ${esc(a.rut || 's/RUT')}</p>
+        <p style="margin:12px 0"><b>Niños/as:</b> ${esc(d.alumnos.map((x) => x.nombre).join(', ') || '—')}</p>
+        <div class="kpis" style="grid-template-columns:1fr 1fr; margin:10px 0 14px">
+          <div class="kpi ok"><div class="n">${CLP(d.resumen.pagado)}</div><div class="l">Pagado</div></div>
+          <div class="kpi warn"><div class="n">${CLP(d.resumen.pendiente)}</div><div class="l">Pendiente</div></div>
+        </div>
+        <table><thead><tr><th>Mes</th><th class="right">Monto</th><th>Estado</th><th>Pagado</th></tr></thead><tbody>${cobros}</tbody></table>`);
     }
 
     async function guardarApoderado() {
       const alumnos = $('apAlumnos').value.split(',').map((s) => ({ nombre: s.trim() })).filter((a) => a.nombre);
       $('apMsg').style.color = 'var(--bad)'; $('apMsg').textContent = '';
-      const r = await api('/api/pagos/admin/apoderado', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre: $('apNombre').value, email: $('apEmail').value, telefono: $('apTel').value, rut: $('apRut').value, alumnos }),
-      });
-      const data = await r.json().catch(() => null);
-      if (!r.ok) { $('apMsg').textContent = (data && data.error) || 'Error.'; return; }
-      $('apMsg').style.color = 'var(--ok)';
-      $('apMsg').textContent = `Guardado (${data.alumnos} niño/s). Genera el mes para crear su cobro.`;
-      ['apNombre', 'apEmail', 'apTel', 'apRut', 'apAlumnos'].forEach((id) => ($(id).value = ''));
+      const r = await post('/api/pagos/admin/apoderado', { op: 'save', taller: TALLER, nombre: $('apNombre').value, email: $('apEmail').value, telefono: $('apTel').value, rut: $('apRut').value, alumnos });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { $('apMsg').textContent = (d && d.error) || 'Error.'; return; }
+      renderApoderados();
     }
 
-    $('enter').addEventListener('click', enter);
-    $('secret').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
-    $('logout').addEventListener('click', () => { sessionStorage.removeItem(KEY); location.reload(); });
-    $('periodo').addEventListener('change', (e) => loadPeriodo(e.target.value));
-    $('gen').addEventListener('click', generar);
-    $('apSave').addEventListener('click', guardarApoderado);
+    /* ---------------- TALLER ---------------- */
+    async function renderTalleres() {
+      const r = await api('/api/pagos/admin/taller');
+      const d = await r.json();
+      const rows = (d.talleres || []).map((t) => `
+        <tr>
+          <td><b>${esc(t.nombre)}</b>${t.activo ? '' : ' <span class="pill pause">Inactivo</span>'}<br><span class="muted" style="font-size:12px">${esc(t.id)}</span></td>
+          <td>${esc(t.mes_inicio)} → ${esc(t.mes_fin)} <span class="muted">(${t.meses}m)</span></td>
+          <td class="right">${CLP(t.monto)}</td>
+          <td>${t.nApoderados}</td>
+          <td><div class="acts">
+            <button class="sm ghost" data-edit='${esc(JSON.stringify(t))}'>Editar</button>
+            <button class="sm ghost" data-dup='${esc(JSON.stringify(t))}'>Duplicar</button>
+            <button class="sm danger" data-del="${esc(t.id)}">Eliminar</button>
+          </div></td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">Sin talleres. Crea uno abajo.</td></tr>';
 
-    // Default: prefill con el mes actual (hora local) para comodidad.
-    $('genPeriodo').value = new Date().toISOString().slice(0, 7);
+      $('view').innerHTML = `
+        <table><thead><tr><th>Taller</th><th>Meses</th><th class="right">Mensualidad</th><th>Apod.</th><th>Acciones</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="panel">
+          <h2 id="tFormTitle">Crear taller</h2>
+          <input type="hidden" id="tId" />
+          <div class="grid2">
+            <div><label>Nombre</label><input id="tNombre" placeholder="Taller 2027" /></div>
+            <div><label>Mensualidad por niño (CLP)</label><input id="tMonto" placeholder="35000" /></div>
+            <div><label>Mes inicio (YYYY-MM)</label><input id="tIni" placeholder="2027-03" /></div>
+            <div><label>Mes fin (YYYY-MM)</label><input id="tFin" placeholder="2027-12" /></div>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+            <button id="tSave">Guardar taller</button>
+            <button id="tReset" class="ghost">Limpiar</button>
+            <span class="ok-msg" id="tMsg"></span>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Datos de ejemplo</h2>
+          <p class="sub" style="margin-bottom:10px">Crea un taller demo con 10 apoderados y 3 meses de cobros, para probar el panel.</p>
+          <button id="demo" class="ghost">Cargar datos demo</button> <span class="ok-msg" id="demoMsg"></span>
+        </div>`;
+
+      const resetForm = () => { ['tId','tNombre','tMonto','tIni','tFin'].forEach((i) => $(i).value = ''); $('tFormTitle').textContent = 'Crear taller'; };
+      document.querySelectorAll('button[data-edit]').forEach((b) => b.onclick = () => {
+        const t = JSON.parse(b.dataset.edit);
+        $('tId').value = t.id; $('tNombre').value = t.nombre; $('tMonto').value = t.monto; $('tIni').value = t.mes_inicio; $('tFin').value = t.mes_fin;
+        $('tFormTitle').textContent = 'Editar taller'; window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      });
+      document.querySelectorAll('button[data-dup]').forEach((b) => b.onclick = () => dupTaller(JSON.parse(b.dataset.dup)));
+      document.querySelectorAll('button[data-del]').forEach((b) => b.onclick = async () => {
+        if (!confirm('¿Eliminar el taller con TODOS sus apoderados y cobros? (no se puede deshacer)')) return;
+        const r = await post('/api/pagos/admin/taller', { op: 'delete', id: b.dataset.del });
+        if (r.ok) { if (TALLER === b.dataset.del) TALLER = ''; await refreshTalleres(); renderTalleres(); } else alert('Error');
+      });
+      $('tReset').onclick = resetForm;
+      $('tSave').onclick = guardarTaller;
+      $('demo').onclick = cargarDemo;
+    }
+
+    async function guardarTaller() {
+      $('tMsg').style.color = 'var(--bad)'; $('tMsg').textContent = '';
+      const r = await post('/api/pagos/admin/taller', { op: 'save', id: $('tId').value || undefined, nombre: $('tNombre').value, monto: Number($('tMonto').value), mes_inicio: $('tIni').value.trim(), mes_fin: $('tFin').value.trim() });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { $('tMsg').textContent = (d && d.error) || 'Error.'; return; }
+      if (!TALLER) TALLER = d.id;
+      await refreshTalleres(); renderTalleres();
+    }
+
+    function dupTaller(t) {
+      modal(`<h2>Duplicar “${esc(t.nombre)}”</h2>
+        <p class="sub" style="margin-bottom:12px">Copia la lista de apoderados y niños a un taller nuevo (sin cobros). Ideal para el año siguiente.</p>
+        <label>Nombre del nuevo taller</label><input id="dN" value="${esc(t.nombre.replace(/\d{4}/, (y) => Number(y) + 1))}" />
+        <div class="grid2" style="margin-top:8px">
+          <div><label>Mes inicio</label><input id="dI" value="${esc(t.mes_inicio.replace(/^\d{4}/, (y) => Number(y) + 1))}" /></div>
+          <div><label>Mes fin</label><input id="dF" value="${esc(t.mes_fin.replace(/^\d{4}/, (y) => Number(y) + 1))}" /></div>
+        </div>
+        <label>Mensualidad por niño</label><input id="dM" value="${esc(t.monto)}" />
+        <p class="err" id="dErr"></p>
+        <button id="dGo" style="margin-top:8px">Duplicar</button>`);
+      $('dGo').onclick = async () => {
+        const r = await post('/api/pagos/admin/taller', { op: 'duplicate', id: t.id, nombre: $('dN').value, mes_inicio: $('dI').value.trim(), mes_fin: $('dF').value.trim(), monto: Number($('dM').value) });
+        const d = await r.json().catch(() => null);
+        if (!r.ok) { $('dErr').textContent = (d && d.error) || 'Error.'; return; }
+        TALLER = d.id; closeModal(); await refreshTalleres(); renderTalleres();
+      };
+    }
+
+    async function cargarDemo() {
+      $('demoMsg').style.color = 'var(--muted)'; $('demoMsg').textContent = 'Cargando…';
+      const r = await post('/api/pagos/admin/demo', {});
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { $('demoMsg').style.color = 'var(--bad)'; $('demoMsg').textContent = (d && d.error) || 'Error.'; return; }
+      $('demoMsg').style.color = 'var(--ok)'; $('demoMsg').textContent = `Demo listo: ${d.apoderados} apoderados, ${d.meses} meses.`;
+      TALLER = d.taller; await refreshTalleres(); renderTalleres();
+    }
+
+    async function refreshTalleres() {
+      const r = await api('/api/pagos/admin/dashboard' + (TALLER ? '?taller=' + encodeURIComponent(TALLER) : ''));
+      const d = await r.json();
+      if (d.taller && !TALLER) TALLER = d.taller.id;
+      renderTallerSel(d.talleres || []);
+    }
+
+    /* ---------------- init ---------------- */
+    document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { TAB = b.dataset.tab; render(); });
+    $('enter').onclick = enter;
+    $('secret').addEventListener('keydown', (e) => { if (e.key === 'Enter') enter(); });
+    $('logout').onclick = () => { sessionStorage.removeItem(KEY); location.reload(); };
     if (secret) enter();
   </script>
 </body>

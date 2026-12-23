@@ -108,6 +108,19 @@ export function periodLabel(periodo) {
   const i = Number(m) - 1;
   return (MESES[i] || m || '?') + ' ' + (y || '');
 }
+/* Lista de periodos inclusive entre inicio y fin: ['2027-03', …, '2027-12']. */
+export function periodRange(inicio, fin) {
+  if (!PERIODO_RE.test(inicio) || !PERIODO_RE.test(fin)) return [];
+  const out = [];
+  let [y, m] = inicio.split('-').map(Number);
+  const [fy, fm] = fin.split('-').map(Number);
+  let guard = 0;
+  while ((y < fy || (y === fy && m <= fm)) && guard++ < 240) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  return out;
+}
 
 /* --- Identificadores estables ---------------------------------------------- */
 function stripAccents(s) {
@@ -116,9 +129,11 @@ function stripAccents(s) {
 export function slug(s) {
   return stripAccents(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'x';
 }
-/* id del apoderado derivado del email (dedup natural entre filas de hermanos). */
-export function apoderadoId(email) {
-  return 'ap_' + slug(String(email || '').toLowerCase());
+/* id del apoderado: ÚNICO POR TALLER (permite duplicar el taller con la misma
+   lista el año siguiente). Deriva del email → dedup natural entre filas de
+   hermanos dentro del mismo taller. */
+export function apoderadoId(tallerId, email) {
+  return String(tallerId) + ':ap_' + slug(String(email || '').toLowerCase());
 }
 
 /* --- Monto -----------------------------------------------------------------
@@ -142,24 +157,24 @@ export async function getCobroJoin(db, id) {
 }
 
 /* Alta/actualización de un apoderado y SU set de alumnos (reemplaza el set).
-   `ap` = { nombre, email, telefono?, activo?, alumnos: [{ nombre, curso? }] }.
-   Idempotente por id (derivado del email): reimportar la Sheet no duplica. */
+   `ap` = { taller_id, nombre, email, telefono?, rut?, activo?, alumnos: [{ nombre, curso? }] }.
+   Idempotente por id (taller + email): reimportar la Sheet no duplica. */
 export async function upsertApoderado(db, ap) {
   const now = new Date().toISOString();
-  const id = apoderadoId(ap.email);
+  const id = apoderadoId(ap.taller_id, ap.email);
   const stmts = [];
   const rut = ap.rut ? cleanRut(ap.rut) : null;
   stmts.push(
     db
       .prepare(
-        `INSERT INTO apoderados (id, nombre, email, telefono, rut, activo, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO apoderados (id, taller_id, nombre, email, telefono, rut, activo, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
-           nombre = excluded.nombre, email = excluded.email,
+           taller_id = excluded.taller_id, nombre = excluded.nombre, email = excluded.email,
            telefono = excluded.telefono, rut = excluded.rut, activo = excluded.activo,
            updated_at = excluded.updated_at`
       )
-      .bind(id, ap.nombre, String(ap.email).toLowerCase(), ap.telefono || null, rut, ap.activo === 0 ? 0 : 1, now, now)
+      .bind(id, ap.taller_id, ap.nombre, String(ap.email).toLowerCase(), ap.telefono || null, rut, ap.activo === 0 ? 0 : 1, now, now)
   );
   // Reemplazar el set de alumnos de ESTE apoderado (fuente de verdad = la Sheet).
   stmts.push(db.prepare('DELETE FROM alumnos WHERE apoderado_id = ?').bind(id));
@@ -175,64 +190,88 @@ export async function upsertApoderado(db, ap) {
   return { id };
 }
 
-/* Genera los cobros de un periodo para apoderados activos con ≥1 alumno activo.
-   Idempotente: ON CONFLICT DO NOTHING → si el mes ya existe NO se re-genera (el
-   monto queda congelado). montoUnit = mensualidad por alumno. */
-export async function generatePeriodo(db, periodo, montoUnit) {
+/* --- Talleres -------------------------------------------------------------- */
+export async function getTaller(db, id) {
+  return db.prepare('SELECT * FROM talleres WHERE id = ?').bind(id).first();
+}
+export async function listTalleres(db) {
+  const { results } = await db.prepare('SELECT * FROM talleres ORDER BY created_at DESC').all();
+  return results || [];
+}
+
+/* Genera los cobros de un taller: todos los meses de su rango (o solo `periodo`
+   si se pasa), para apoderados activos del taller con ≥1 alumno activo.
+   Idempotente: ON CONFLICT DO NOTHING → un mes ya generado NO se re-cobra ni
+   cambia su monto (congelado). monto = taller.monto × nº hijos. */
+export async function generateTaller(db, taller, periodo) {
   const now = new Date().toISOString();
+  const periodos = periodo ? [periodo] : periodRange(taller.mes_inicio, taller.mes_fin);
+  if (!periodos.length) return { periodos: 0, apoderados: 0 };
+
   const { results } = await db
     .prepare(
       `SELECT a.id AS apoderado_id, COUNT(al.id) AS n, GROUP_CONCAT(al.nombre, ', ') AS alumnos
        FROM apoderados a
        JOIN alumnos al ON al.apoderado_id = a.id AND al.activo = 1
-       WHERE a.activo = 1
+       WHERE a.taller_id = ? AND a.activo = 1
        GROUP BY a.id
        HAVING n >= 1`
     )
+    .bind(taller.id)
     .all();
 
   const stmts = [];
   for (const r of results || []) {
-    const monto = montoUnit * Number(r.n);
-    const id = r.apoderado_id + ':' + periodo;
-    stmts.push(
-      db
-        .prepare(
-          `INSERT INTO cobros (id, apoderado_id, periodo, n_alumnos, alumnos, monto, estado, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
-           ON CONFLICT(id) DO NOTHING`
-        )
-        .bind(id, r.apoderado_id, periodo, Number(r.n), r.alumnos, monto, now)
-    );
+    const monto = Number(taller.monto) * Number(r.n);
+    for (const per of periodos) {
+      const id = r.apoderado_id + ':' + per;
+      stmts.push(
+        db
+          .prepare(
+            `INSERT INTO cobros (id, apoderado_id, taller_id, periodo, n_alumnos, alumnos, monto, estado, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+             ON CONFLICT(id) DO NOTHING`
+          )
+          .bind(id, r.apoderado_id, taller.id, per, Number(r.n), r.alumnos, monto, now)
+      );
+    }
   }
   if (stmts.length) await db.batch(stmts);
-  return { candidatos: (results || []).length };
+  return { periodos: periodos.length, apoderados: (results || []).length };
 }
 
 /* --- Portal por RUT -------------------------------------------------------- */
-/* Busca al apoderado por RUT (normalizado) y devuelve TODOS sus cobros (para
-   mostrar pendientes y el historial). null si no existe / inactivo. */
+/* Busca por RUT (normalizado) en TODOS los talleres: una familia puede estar en
+   más de una edición. Devuelve sus cobros (pendientes e historial). null si no hay. */
 export async function lookupByRut(db, rut) {
   const r = cleanRut(rut);
   if (!r) return null;
-  const ap = await db.prepare('SELECT * FROM apoderados WHERE rut = ? AND activo = 1').bind(r).first();
-  if (!ap) return null;
-  const { results } = await db
-    .prepare('SELECT id, periodo, n_alumnos, alumnos, monto, estado, paid_at FROM cobros WHERE apoderado_id = ? ORDER BY periodo DESC')
-    .bind(ap.id)
+  const { results: aps } = await db.prepare('SELECT * FROM apoderados WHERE rut = ? AND activo = 1').bind(r).all();
+  if (!aps || !aps.length) return null;
+  const ids = aps.map((a) => a.id);
+  const marks = ids.map(() => '?').join(',');
+  const { results: cobros } = await db
+    .prepare(`SELECT id, taller_id, periodo, n_alumnos, alumnos, monto, estado, paid_at FROM cobros WHERE apoderado_id IN (${marks}) ORDER BY periodo DESC`)
+    .bind(...ids)
     .all();
-  return { apoderado: ap, cobros: results || [] };
+  return { nombre: aps[0].nombre, email: aps[0].email, rut: aps[0].rut, apoderados: aps, cobros: cobros || [] };
 }
 
-/* Devuelve los cobros PENDIENTES de un apoderado entre los ids pedidos (valida
-   pertenencia y que no estén pagados). Base del pago múltiple por RUT. */
-export async function pendingCobrosByIds(db, apoderadoId, ids) {
+/* Cobros PENDIENTES de un RUT entre los ids pedidos (valida pertenencia por RUT
+   y que no estén pagados). Trae email/nombre para crear el pago. Base del pago
+   múltiple por RUT. */
+export async function pendingCobrosForRut(db, rut, ids) {
+  const r = cleanRut(rut);
   const list = (Array.isArray(ids) ? ids : []).filter(Boolean);
-  if (!list.length) return [];
+  if (!r || !list.length) return [];
   const marks = list.map(() => '?').join(',');
   const { results } = await db
-    .prepare(`SELECT * FROM cobros WHERE apoderado_id = ? AND estado != 'paid' AND id IN (${marks})`)
-    .bind(apoderadoId, ...list)
+    .prepare(
+      `SELECT c.*, a.email AS apoderado_email, a.nombre AS apoderado_nombre
+       FROM cobros c JOIN apoderados a ON a.id = c.apoderado_id
+       WHERE a.rut = ? AND a.activo = 1 AND c.estado != 'paid' AND c.id IN (${marks})`
+    )
+    .bind(r, ...list)
     .all();
   return results || [];
 }
