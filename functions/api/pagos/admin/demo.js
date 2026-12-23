@@ -1,13 +1,12 @@
 /* POST /api/pagos/admin/demo   (header x-admin-secret)
-   Carga datos de ejemplo: un taller demo + 10 apoderados (con RUT válido y 1-2
-   hijos) + genera los primeros 3 meses de cobros. Idempotente (upsert por
-   taller+email). Solo para probar el panel. */
+   Carga datos de ejemplo: un taller demo (que acepta beca) + 10 apoderados
+   globales (RUT válido, 1-2 hijos), los inscribe, y deja un ejemplo con descuento
+   y otro con beca. Los cobros se generan solos (syncTaller). Solo para probar. */
 
 import { json } from '../../../_lib/flow.js';
 import { requireAdmin } from '../../../_lib/admin-auth.js';
-import { upsertApoderado, getTaller, generateTaller } from '../../../_lib/pagos.js';
+import { upsertApoderado, getTaller, apoderadoId, listAlumnos, setMembership, syncTaller } from '../../../_lib/pagos.js';
 
-// Dígito verificador (mód. 11) para construir RUTs válidos de ejemplo.
 function dv(body) {
   let sum = 0, mul = 2;
   for (let i = body.length - 1; i >= 0; i--) { sum += Number(body[i]) * mul; mul = mul === 7 ? 2 : mul + 1; }
@@ -39,26 +38,31 @@ export async function onRequest({ request, env }) {
   const tallerId = 'taller-2027-demo';
   const now = new Date().toISOString();
   if (!(await getTaller(db, tallerId))) {
-    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, activo, created_at) VALUES (?,?,?,?,?,?,1,?)')
+    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, activo, created_at) VALUES (?,?,?,?,?,?,1,1,?)')
       .bind(tallerId, 'Taller 2027 (demo)', '2027-03', '2027-12', 35000, 5, now).run();
   }
 
+  // 1) Apoderados globales + hijos.
   for (const [nombre, user, tel, body, hijos] of NOMBRES) {
     await upsertApoderado(db, {
-      taller_id: tallerId,
-      nombre,
-      email: user + '@demo.cl',
-      telefono: tel,
-      rut: rut(body),
+      nombre, email: user + '@demo.cl', telefono: tel, rut: rut(body),
       alumnos: hijos.map((h) => ({ nombre: h, curso: 'Pre-kinder' })),
     });
   }
 
-  const taller = await getTaller(db, tallerId);
-  // Genera los primeros 3 meses para que el panel tenga datos (el resto, con "Generar").
-  for (const per of ['2027-03', '2027-04', '2027-05']) {
-    await generateTaller(db, taller, per);
+  // 2) Inscribir a todos en el taller (con todos sus hijos).
+  for (const [, user] of NOMBRES) {
+    const apId = apoderadoId(user + '@demo.cl');
+    const kids = await listAlumnos(db, apId);
+    await setMembership(db, { tallerId, apoderadoId: apId, alumnoIds: kids.map((k) => k.id) });
   }
 
-  return json({ ok: true, taller: tallerId, apoderados: NOMBRES.length, meses: 3 });
+  // 3) Ejemplos: Camila con 15% de descuento; Diego con beca total marzo–mayo.
+  await setMembership(db, { tallerId, apoderadoId: apoderadoId('camila.rojas@demo.cl'), descuento_pct: 15 });
+  await setMembership(db, { tallerId, apoderadoId: apoderadoId('diego.fuentes@demo.cl'), beca_pct: 100, beca_desde: '2027-03', beca_hasta: '2027-05' });
+
+  const taller = await getTaller(db, tallerId);
+  await syncTaller(db, taller);
+
+  return json({ ok: true, taller: tallerId, apoderados: NOMBRES.length, meses: 10 });
 }

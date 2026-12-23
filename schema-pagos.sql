@@ -1,75 +1,104 @@
--- BlackQuack — Cobros mensuales (Taller Animakids) sobre Cloudflare D1.
--- Vive en la MISMA base que el stock (`blackquack-stock` / binding ORDERS_DB).
--- Aplicar una vez por ambiente:
---   npx wrangler d1 execute blackquack-stock --remote  --file=schema-pagos.sql   (producción)
---   npx wrangler d1 execute blackquack-stock-preview --remote --file=schema-pagos.sql (preview)
---   npx wrangler d1 execute blackquack-stock --local --file=schema-pagos.sql       (local)
+-- ============================================================================
+-- schema-pagos.sql — Cobros mensuales de talleres (D1: blackquack-stock)
 --
 -- Modelo:
---   TALLER   → una edición del taller (nombre, rango de meses, mensualidad).
---   APODERADO→ quien paga; pertenece a UN taller (duplicar taller = copiar lista).
---   ALUMNO   → cada cupo de niño/a, ligado a su apoderado.
---   COBRO    → consolidado por apoderado y mes: un link, monto = mensualidad × nº hijos
---              activos (congelado al generar). PK apoderado:periodo → generar es idempotente.
+--   apoderados (GLOBAL) ──< alumnos (sus hijos)
+--        │
+--        └──< membresias >── talleres        (muchos-a-muchos)
+--                 │
+--                 └──< membresia_alumnos      (qué hijos asisten a ESE taller)
+--
+--   cobros: una cuota por (apoderado, taller, mes). monto = base × ajustes
+--   (descuento % + beca). Lo pagado queda congelado.
+--
+-- Aplicar en PREVIEW:
+--   npx wrangler d1 execute blackquack-stock-preview --remote --file=schema-pagos.sql
+-- En PRODUCCIÓN (cuando se valide), misma orden con blackquack-stock.
+-- Para migrar datos existentes al nuevo modelo: migrate-pagos-v2.sql
+-- ============================================================================
 
--- Una edición del taller.
+-- --- Talleres ---------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS talleres (
   id         TEXT PRIMARY KEY,            -- slug, ej. 'taller-2027'
   nombre     TEXT NOT NULL,
   mes_inicio TEXT NOT NULL,               -- 'YYYY-MM'
   mes_fin    TEXT NOT NULL,               -- 'YYYY-MM'
   monto      INTEGER NOT NULL CHECK (monto >= 0),  -- mensualidad por alumno (CLP)
-  dia_vencimiento INTEGER NOT NULL DEFAULT 5,      -- día del mes en que vence cada cuota (para alertas)
+  dia_vencimiento INTEGER NOT NULL DEFAULT 5,      -- día del mes en que vence cada cuota
+  acepta_beca INTEGER NOT NULL DEFAULT 0,          -- 1 = permite asignar becas a apoderados
   activo     INTEGER NOT NULL DEFAULT 1,
   created_at TEXT
 );
--- Para bases ya creadas:  ALTER TABLE talleres ADD COLUMN dia_vencimiento INTEGER NOT NULL DEFAULT 5;
 
--- Quién paga (pertenece a un taller).
+-- --- Apoderados (GLOBALES) --------------------------------------------------
 CREATE TABLE IF NOT EXISTS apoderados (
-  id         TEXT PRIMARY KEY,            -- '<tallerId>:ap_<slug(email)>' (ver _lib/pagos.js)
-  taller_id  TEXT NOT NULL,
+  id         TEXT PRIMARY KEY,            -- 'ap_<slug(email)>'
   nombre     TEXT NOT NULL,
   email      TEXT NOT NULL,
-  telefono   TEXT,                        -- 569XXXXXXXX (para wa.me)
-  rut        TEXT,                        -- normalizado sin puntos ni guion (ej. 12345678K)
-  activo     INTEGER NOT NULL DEFAULT 1,  -- 0 = pausado (no se le generan cobros nuevos)
+  telefono   TEXT,
+  rut        TEXT,
+  activo     INTEGER NOT NULL DEFAULT 1,
   created_at TEXT,
   updated_at TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_apoderados_rut    ON apoderados(rut);
-CREATE INDEX IF NOT EXISTS idx_apoderados_taller ON apoderados(taller_id);
+CREATE INDEX IF NOT EXISTS idx_apoderados_rut ON apoderados(rut);
 
--- Qué se cobra: cada cupo de niño/a.
+-- --- Alumnos (hijos del apoderado) -----------------------------------------
 CREATE TABLE IF NOT EXISTS alumnos (
-  id           TEXT PRIMARY KEY,          -- apoderado_id + ':' + slug(nombre)
+  id          TEXT PRIMARY KEY,           -- 'ap_<slug>:<slug(nombre)>'
   apoderado_id TEXT NOT NULL,
-  nombre       TEXT NOT NULL,
-  curso        TEXT,
-  activo       INTEGER NOT NULL DEFAULT 1,
-  created_at   TEXT
+  nombre      TEXT NOT NULL,
+  curso       TEXT,
+  activo      INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_alumnos_apoderado ON alumnos(apoderado_id);
 
--- El cobro mensual consolidado. monto CONGELADO al generar.
-CREATE TABLE IF NOT EXISTS cobros (
-  id              TEXT PRIMARY KEY,        -- '<apoderadoId>:<periodo>'
-  apoderado_id    TEXT NOT NULL,
-  taller_id       TEXT NOT NULL,
-  periodo         TEXT NOT NULL,           -- 'YYYY-MM'
-  n_alumnos       INTEGER NOT NULL DEFAULT 1,
-  alumnos         TEXT,                    -- nombres congelados: "Sofía, Mateo"
-  monto           INTEGER NOT NULL CHECK (monto >= 0),
-  estado          TEXT NOT NULL DEFAULT 'pending',   -- pending | paid | overdue
-  flow_token      TEXT,
-  flow_order      INTEGER,
-  pay_url         TEXT,
-  created_at      TEXT,
-  paid_at         TEXT,
-  reminder_sent_at TEXT,
-  UNIQUE (apoderado_id, periodo)
+-- --- Membresías (apoderado ⇄ taller) ---------------------------------------
+CREATE TABLE IF NOT EXISTS membresias (
+  id            TEXT PRIMARY KEY,         -- '<taller_id>:<apoderado_id>'
+  taller_id     TEXT NOT NULL,
+  apoderado_id  TEXT NOT NULL,
+  descuento_pct INTEGER NOT NULL DEFAULT 0,   -- % off, todos los meses
+  beca_pct      INTEGER NOT NULL DEFAULT 0,   -- % cubierto por beca (100 = total)
+  beca_desde    TEXT,                         -- 'YYYY-MM' (NULL = sin beca)
+  beca_hasta    TEXT,
+  activo        INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT,
+  UNIQUE (taller_id, apoderado_id)
 );
-CREATE INDEX IF NOT EXISTS idx_cobros_periodo   ON cobros(periodo);
-CREATE INDEX IF NOT EXISTS idx_cobros_estado    ON cobros(estado);
-CREATE INDEX IF NOT EXISTS idx_cobros_flowtoken ON cobros(flow_token);
-CREATE INDEX IF NOT EXISTS idx_cobros_taller    ON cobros(taller_id);
+CREATE INDEX IF NOT EXISTS idx_membresias_taller ON membresias(taller_id);
+CREATE INDEX IF NOT EXISTS idx_membresias_apoderado ON membresias(apoderado_id);
+
+-- --- Qué hijos del apoderado asisten a ESE taller --------------------------
+CREATE TABLE IF NOT EXISTS membresia_alumnos (
+  membresia_id TEXT NOT NULL,
+  alumno_id    TEXT NOT NULL,
+  PRIMARY KEY (membresia_id, alumno_id)
+);
+
+-- --- Cobros (cuota por apoderado, taller y mes) ----------------------------
+CREATE TABLE IF NOT EXISTS cobros (
+  id            TEXT PRIMARY KEY,          -- '<taller_id>:<apoderado_id>:<periodo>'
+  apoderado_id  TEXT NOT NULL,
+  taller_id     TEXT NOT NULL,
+  periodo       TEXT NOT NULL,             -- 'YYYY-MM'
+  n_alumnos     INTEGER NOT NULL DEFAULT 1,
+  alumnos       TEXT,                      -- nombres congelados al generar
+  monto_base    INTEGER NOT NULL DEFAULT 0,   -- mensualidad × nº hijos (sin ajustes)
+  descuento_pct INTEGER NOT NULL DEFAULT 0,
+  beca_pct      INTEGER NOT NULL DEFAULT 0,
+  monto         INTEGER NOT NULL DEFAULT 0,    -- a pagar (tras descuento + beca)
+  estado        TEXT NOT NULL DEFAULT 'pending',  -- pending|paid|overdue|paused|exento
+  flow_token    TEXT,
+  flow_order    TEXT,
+  pay_url       TEXT,
+  created_at    TEXT,
+  paid_at       TEXT,
+  reminder_sent_at TEXT,
+  UNIQUE (apoderado_id, taller_id, periodo)
+);
+CREATE INDEX IF NOT EXISTS idx_cobros_periodo    ON cobros(periodo);
+CREATE INDEX IF NOT EXISTS idx_cobros_estado     ON cobros(estado);
+CREATE INDEX IF NOT EXISTS idx_cobros_flow_token ON cobros(flow_token);
+CREATE INDEX IF NOT EXISTS idx_cobros_taller     ON cobros(taller_id);

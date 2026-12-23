@@ -1,16 +1,30 @@
 /* /api/pagos/admin/taller   (header x-admin-secret)
 
-   GET                                   → lista de talleres (con nº apoderados)
-   POST { op:'save', id?, nombre, mes_inicio, mes_fin, monto, activo? }
-   POST { op:'duplicate', id, nombre, mes_inicio, mes_fin, monto? }  → nuevo taller copiando la lista de apoderados+alumnos (sin cobros)
-   POST { op:'delete', id }              → elimina taller + sus apoderados, alumnos y cobros */
+   GET                                    → lista de talleres (con stats rápidas)
+   GET ?id=<id>[&periodo=YYYY-MM][&filtro=all|pending|paid]
+                                          → PÁGINA del taller: KPIs, roster de
+                                            apoderados (con descuento/beca) y cobros del mes
+   POST { op:'save', id?, nombre, mes_inicio, mes_fin, monto, dia_vencimiento?, acepta_beca?, activo? }
+   POST { op:'duplicate', id, nombre, mes_inicio, mes_fin, monto?, dia_vencimiento? }
+   POST { op:'delete', id }
+
+   Los cobros se generan/actualizan AUTOMÁTICAMENTE al guardar (syncTaller). */
 
 import { json } from '../../../_lib/flow.js';
 import { requireAdmin } from '../../../_lib/admin-auth.js';
-import { listTalleres, getTaller, upsertApoderado, slug, periodRange, PERIODO_RE } from '../../../_lib/pagos.js';
+import {
+  listTalleres, getTaller, slug, periodRange, periodLabel, PERIODO_RE,
+  syncTaller, setMembership, signLink, pagoAlerta, vencimientoISO, formatRut, clampPct,
+} from '../../../_lib/pagos.js';
 
-function validRange(a, b) {
-  return PERIODO_RE.test(a) && PERIODO_RE.test(b) && periodRange(a, b).length > 0;
+const validRange = (a, b) => PERIODO_RE.test(a) && PERIODO_RE.test(b) && periodRange(a, b).length > 0;
+const clampDia = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(Math.max(n, 1), 28) : 5; };
+
+async function freshId(db, nombre) {
+  const base = slug(nombre);
+  let id = base, i = 2;
+  while (await getTaller(db, id)) id = base + '-' + i++;
+  return id;
 }
 
 export async function onRequest({ request, env }) {
@@ -18,13 +32,19 @@ export async function onRequest({ request, env }) {
   const denied = requireAdmin(request, env);
   if (denied) return denied;
   const db = env.ORDERS_DB;
+  const url = new URL(request.url);
 
+  // -------- GET --------
   if (request.method === 'GET') {
+    const id = url.searchParams.get('id');
+    if (id) return tallerDetail(db, env, url, id);
+
     const talleres = await listTalleres(db);
     const out = [];
     for (const t of talleres) {
-      const c = await db.prepare('SELECT COUNT(*) AS n FROM apoderados WHERE taller_id = ?').bind(t.id).first();
-      out.push({ ...t, nApoderados: c?.n || 0, meses: periodRange(t.mes_inicio, t.mes_fin).length });
+      const m = await db.prepare('SELECT COUNT(*) AS n FROM membresias WHERE taller_id = ? AND activo = 1').bind(t.id).first();
+      const k = await db.prepare("SELECT COALESCE(SUM(CASE WHEN estado='paid' THEN monto ELSE 0 END),0) pagado, COALESCE(SUM(CASE WHEN estado IN ('pending','overdue') THEN monto ELSE 0 END),0) pendiente FROM cobros WHERE taller_id = ?").bind(t.id).first();
+      out.push({ ...t, nApoderados: m?.n || 0, meses: periodRange(t.mes_inicio, t.mes_fin).length, pagado: k?.pagado || 0, pendiente: k?.pendiente || 0 });
     }
     return json({ ok: true, talleres: out });
   }
@@ -32,11 +52,7 @@ export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
 
   let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'JSON inválido.' }, 400);
-  }
+  try { body = await request.json(); } catch { return json({ error: 'JSON inválido.' }, 400); }
   const op = String(body?.op || 'save');
   const now = new Date().toISOString();
 
@@ -44,15 +60,14 @@ export async function onRequest({ request, env }) {
     const id = String(body?.id || '');
     if (!id) return json({ error: 'Falta id.' }, 400);
     await db.batch([
+      db.prepare('DELETE FROM membresia_alumnos WHERE membresia_id IN (SELECT id FROM membresias WHERE taller_id = ?)').bind(id),
+      db.prepare('DELETE FROM membresias WHERE taller_id = ?').bind(id),
       db.prepare('DELETE FROM cobros WHERE taller_id = ?').bind(id),
-      db.prepare('DELETE FROM alumnos WHERE apoderado_id IN (SELECT id FROM apoderados WHERE taller_id = ?)').bind(id),
-      db.prepare('DELETE FROM apoderados WHERE taller_id = ?').bind(id),
       db.prepare('DELETE FROM talleres WHERE id = ?').bind(id),
     ]);
     return json({ ok: true });
   }
 
-  // Validación común para save / duplicate.
   const nombre = String(body?.nombre || '').trim();
   const mesI = String(body?.mes_inicio || '').trim();
   const mesF = String(body?.mes_fin || '').trim();
@@ -60,57 +75,115 @@ export async function onRequest({ request, env }) {
   if (!validRange(mesI, mesF)) return json({ error: 'Rango de meses inválido (usa YYYY-MM, inicio ≤ fin).' }, 400);
 
   if (op === 'duplicate') {
-    const srcId = String(body?.id || '');
-    const src = await getTaller(db, srcId);
+    const src = await getTaller(db, String(body?.id || ''));
     if (!src) return json({ error: 'Taller origen no encontrado.' }, 404);
     const monto = Math.round(Number(body?.monto ?? src.monto));
     if (!(monto >= 350)) return json({ error: 'El monto debe ser ≥ 350.' }, 400);
-
     const newId = await freshId(db, nombre);
     const diaV = clampDia(body?.dia_vencimiento ?? src.dia_vencimiento);
-    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, activo, created_at) VALUES (?,?,?,?,?,?,1,?)')
-      .bind(newId, nombre, mesI, mesF, monto, diaV, now).run();
+    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, activo, created_at) VALUES (?,?,?,?,?,?,?,1,?)')
+      .bind(newId, nombre, mesI, mesF, monto, diaV, src.acepta_beca ? 1 : 0, now).run();
 
-    // Copiar apoderados + alumnos del origen (sin cobros).
-    const aps = (await db.prepare('SELECT * FROM apoderados WHERE taller_id = ?').bind(srcId).all()).results || [];
-    let copiados = 0;
-    for (const ap of aps) {
-      const alumnos = (await db.prepare('SELECT nombre, curso, activo FROM alumnos WHERE apoderado_id = ?').bind(ap.id).all()).results || [];
-      await upsertApoderado(db, {
-        taller_id: newId, nombre: ap.nombre, email: ap.email, telefono: ap.telefono, rut: ap.rut, activo: ap.activo,
-        alumnos: alumnos.map((a) => ({ nombre: a.nombre, curso: a.curso })),
-      });
-      copiados++;
+    // Copiar membresías (apoderado + hijos + descuento). La beca NO se copia (sus meses no aplican al nuevo rango).
+    const mems = (await db.prepare('SELECT * FROM membresias WHERE taller_id = ? AND activo = 1').bind(src.id).all()).results || [];
+    for (const m of mems) {
+      const kids = (await db.prepare('SELECT alumno_id FROM membresia_alumnos WHERE membresia_id = ?').bind(m.id).all()).results || [];
+      await setMembership(db, { tallerId: newId, apoderadoId: m.apoderado_id, descuento_pct: m.descuento_pct, beca_pct: 0, alumnoIds: kids.map((k) => k.alumno_id) });
     }
-    return json({ ok: true, id: newId, apoderados: copiados });
+    const nt = await getTaller(db, newId);
+    await syncTaller(db, nt);
+    return json({ ok: true, id: newId, apoderados: mems.length });
   }
 
-  // save (crear o actualizar)
+  // save (crear / actualizar)
   const monto = Math.round(Number(body?.monto));
   if (!(monto >= 350)) return json({ error: 'El monto (mensualidad) debe ser ≥ 350.' }, 400);
   const diaV = clampDia(body?.dia_vencimiento);
+  const acepta = body?.acepta_beca ? 1 : 0;
   const id = String(body?.id || '').trim() || (await freshId(db, nombre));
   const activo = body?.activo === false ? 0 : 1;
   await db.prepare(
-    `INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, activo, created_at)
-     VALUES (?,?,?,?,?,?,?,?)
+    `INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, activo, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?)
      ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, mes_inicio=excluded.mes_inicio,
-       mes_fin=excluded.mes_fin, monto=excluded.monto, dia_vencimiento=excluded.dia_vencimiento, activo=excluded.activo`
-  ).bind(id, nombre, mesI, mesF, monto, diaV, activo, now).run();
+       mes_fin=excluded.mes_fin, monto=excluded.monto, dia_vencimiento=excluded.dia_vencimiento,
+       acepta_beca=excluded.acepta_beca, activo=excluded.activo`
+  ).bind(id, nombre, mesI, mesF, monto, diaV, acepta, activo, now).run();
+
+  // Auto-generar/actualizar cobros con el rango y monto nuevos (lo pagado queda intacto).
+  const t = await getTaller(db, id);
+  await syncTaller(db, t);
   return json({ ok: true, id });
 }
 
-// Día de vencimiento válido (1–28 para que exista en todos los meses).
-function clampDia(v) {
-  const n = Math.round(Number(v));
-  return Number.isFinite(n) ? Math.min(Math.max(n, 1), 28) : 5;
-}
+/* ---------- Página de un taller ---------- */
+async function tallerDetail(db, env, url, id) {
+  const taller = await getTaller(db, id);
+  if (!taller) return json({ error: 'Taller no encontrado.' }, 404);
+  const dia = taller.dia_vencimiento;
+  const origin = url.origin;
 
-// Genera un id de taller único a partir del nombre.
-async function freshId(db, nombre) {
-  const base = slug(nombre);
-  let id = base;
-  let i = 2;
-  while (await getTaller(db, id)) id = base + '-' + i++;
-  return id;
+  const kpi = await db.prepare(
+    "SELECT COALESCE(SUM(CASE WHEN estado='paid' THEN monto ELSE 0 END),0) pagado, COALESCE(SUM(CASE WHEN estado IN ('pending','overdue') THEN monto ELSE 0 END),0) pendiente FROM cobros WHERE taller_id = ?"
+  ).bind(id).first();
+  const nAp = await db.prepare('SELECT COUNT(*) n FROM membresias WHERE taller_id = ? AND activo = 1').bind(id).first();
+  const nNi = await db.prepare(
+    'SELECT COUNT(*) n FROM membresia_alumnos ma JOIN membresias m ON m.id = ma.membresia_id JOIN alumnos al ON al.id = ma.alumno_id AND al.activo = 1 WHERE m.taller_id = ? AND m.activo = 1'
+  ).bind(id).first();
+
+  const porPeriodo = (await db.prepare(
+    `SELECT periodo, COUNT(*) n, SUM(CASE WHEN estado='paid' THEN 1 ELSE 0 END) pagados,
+       COALESCE(SUM(CASE WHEN estado IN ('pending','overdue') THEN monto ELSE 0 END),0) pendiente
+     FROM cobros WHERE taller_id = ? GROUP BY periodo ORDER BY periodo DESC`
+  ).bind(id).all()).results || [];
+  const periodos = porPeriodo.map((p) => ({ periodo: p.periodo, periodoLabel: periodLabel(p.periodo), pagados: p.pagados, n: p.n, pendiente: p.pendiente }));
+
+  const periodo = url.searchParams.get('periodo') || (periodos[0] ? periodos[0].periodo : '');
+  const filtro = url.searchParams.get('filtro') || 'all';
+
+  let rows = [];
+  if (periodo) {
+    let where = 'c.taller_id = ? AND c.periodo = ?';
+    if (filtro === 'pending') where += " AND c.estado IN ('pending','overdue')";
+    else if (filtro === 'paid') where += " AND c.estado = 'paid'";
+    const res = (await db.prepare(
+      `SELECT c.id, c.periodo, c.n_alumnos, c.alumnos, c.monto, c.monto_base, c.descuento_pct, c.beca_pct, c.estado, c.paid_at,
+              a.nombre apoderado, a.email, a.telefono
+       FROM cobros c JOIN apoderados a ON a.id = c.apoderado_id
+       WHERE ${where} ORDER BY (c.estado='paid'), a.nombre`
+    ).bind(id, periodo).all()).results || [];
+    rows = await Promise.all(res.map(async (r) => ({
+      ...r,
+      alerta: pagoAlerta(r.periodo, dia, r.estado),
+      payLink: env.PAGOS_LINK_SECRET ? origin + '/animakids/pagos?c=' + encodeURIComponent(await signLink(env.PAGOS_LINK_SECRET, r.id)) : null,
+    })));
+  }
+
+  // Roster de apoderados del taller (membresías).
+  const mem = (await db.prepare(
+    `SELECT m.apoderado_id, a.nombre, a.email, a.telefono, a.rut,
+       m.descuento_pct, m.beca_pct, m.beca_desde, m.beca_hasta,
+       (SELECT COUNT(*) FROM membresia_alumnos ma JOIN alumnos al ON al.id=ma.alumno_id AND al.activo=1 WHERE ma.membresia_id=m.id) n_alumnos,
+       (SELECT GROUP_CONCAT(al.nombre, ', ') FROM membresia_alumnos ma JOIN alumnos al ON al.id=ma.alumno_id AND al.activo=1 WHERE ma.membresia_id=m.id) alumnos,
+       COALESCE((SELECT SUM(monto) FROM cobros c WHERE c.taller_id=m.taller_id AND c.apoderado_id=m.apoderado_id AND c.estado='paid'),0) pagado,
+       COALESCE((SELECT SUM(monto) FROM cobros c WHERE c.taller_id=m.taller_id AND c.apoderado_id=m.apoderado_id AND c.estado IN ('pending','overdue')),0) pendiente,
+       (SELECT MIN(periodo) FROM cobros c WHERE c.taller_id=m.taller_id AND c.apoderado_id=m.apoderado_id AND c.estado IN ('pending','overdue')) proximo
+     FROM membresias m JOIN apoderados a ON a.id = m.apoderado_id
+     WHERE m.taller_id = ? AND m.activo = 1 ORDER BY a.nombre`
+  ).bind(id).all()).results || [];
+  const apoderados = mem.map((r) => ({
+    apoderado_id: r.apoderado_id, nombre: r.nombre, email: r.email, telefono: r.telefono,
+    rut: r.rut, rutFmt: r.rut ? formatRut(r.rut) : null,
+    n_alumnos: r.n_alumnos, alumnos: r.alumnos,
+    descuento_pct: r.descuento_pct, beca_pct: r.beca_pct, beca_desde: r.beca_desde, beca_hasta: r.beca_hasta,
+    pagado: r.pagado, pendiente: r.pendiente,
+    alerta: r.proximo ? pagoAlerta(r.proximo, dia, 'pending') : { nivel: 0, label: '' },
+  }));
+
+  return json({
+    ok: true,
+    taller,
+    kpis: { pagado: kpi?.pagado || 0, pendiente: kpi?.pendiente || 0, nApoderados: nAp?.n || 0, nNinos: nNi?.n || 0 },
+    periodos, periodo, filtro, rows, apoderados,
+  });
 }

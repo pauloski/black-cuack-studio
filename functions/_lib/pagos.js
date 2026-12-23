@@ -1,26 +1,23 @@
 /* ============================================================================
-   functions/_lib/pagos.js — Lógica compartida de COBROS MENSUALES (Taller Animakids).
+   functions/_lib/pagos.js — Lógica compartida de COBROS MENSUALES.
 
-   El apoderado paga; cada alumno es un cupo. El cobro es CONSOLIDADO por apoderado
-   y mes: un solo link, monto = mensualidad × nº de hijos activos (congelado al
-   generar). Ver schema-pagos.sql.
+   Modelo: apoderados GLOBALES ─< alumnos ; membresias (apoderado⇄taller) con
+   su set de alumnos, descuento y beca. El cobro es consolidado por apoderado,
+   taller y mes: un link, monto = (mensualidad × nº hijos del taller) con
+   descuento y beca aplicados; congelado al pagar. Ver schema-pagos.sql.
 
-   Reutiliza el mismo patrón de seguridad que la zona de familias: el link de pago
-   es un token firmado por HMAC (no adivinable), con su propio secreto PAGOS_LINK_SECRET.
+   El link de pago es un token firmado por HMAC (no adivinable), con su propio
+   secreto PAGOS_LINK_SECRET (mismo patrón que la zona de familias).
    ============================================================================ */
 
 const enc = new TextEncoder();
 
-/* --- RUT (módulo 11) -------------------------------------------------------
-   Copiado de _lib/shipping.js a propósito: importarlo desde allí arrastra
-   comunas.js (dataset grande) al bundle de cada endpoint de pagos, que no lo
-   necesita. Son funciones puras y estables; mantener en sincronía ambas copias. */
+/* --- RUT (módulo 11) — copiado de _lib/shipping.js (evita arrastrar comunas.js) */
 export function cleanRut(rut) {
   return String(rut || '').toUpperCase().replace(/[^0-9K]/g, '');
 }
 function rutCheckDigit(body) {
-  let sum = 0;
-  let mul = 2;
+  let sum = 0, mul = 2;
   for (let i = body.length - 1; i >= 0; i--) {
     sum += Number(body[i]) * mul;
     mul = mul === 7 ? 2 : mul + 1;
@@ -69,15 +66,11 @@ function timingSafeEqualHex(a, b) {
 }
 
 /* --- Link de pago firmado -------------------------------------------------- */
-/* Firma el id de un cobro en un token opaco para el link personal del apoderado.
-   No lleva expiración: la mensualidad sigue pagable todo el mes (y después queda
-   como registro). Lo que protege es que el id no se pueda adivinar/alterar. */
 export async function signLink(secret, cobroId) {
   const payload = b64urlEncode(JSON.stringify({ c: cobroId }));
   const sig = await hmacHex(secret, payload);
   return payload + '.' + sig;
 }
-/* Devuelve el cobroId si el token es válido, o null. */
 export async function verifyLink(secret, token) {
   if (!token || token.indexOf('.') < 0) return null;
   const [payload, sig] = token.split('.');
@@ -95,20 +88,17 @@ export async function verifyLink(secret, token) {
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 export const PERIODO_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-/* Mes actual en hora de Chile, como 'YYYY-MM'. */
 export function currentPeriodo(date = new Date(), tz = 'America/Santiago') {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit' }).formatToParts(date);
   const y = parts.find((p) => p.type === 'year').value;
   const m = parts.find((p) => p.type === 'month').value;
   return `${y}-${m}`;
 }
-/* '2027-03' → 'Marzo 2027'. */
 export function periodLabel(periodo) {
   const [y, m] = String(periodo || '').split('-');
   const i = Number(m) - 1;
   return (MESES[i] || m || '?') + ' ' + (y || '');
 }
-/* Lista de periodos inclusive entre inicio y fin: ['2027-03', …, '2027-12']. */
 export function periodRange(inicio, fin) {
   if (!PERIODO_RE.test(inicio) || !PERIODO_RE.test(fin)) return [];
   const out = [];
@@ -129,28 +119,38 @@ function stripAccents(s) {
 export function slug(s) {
   return stripAccents(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'x';
 }
-/* id del apoderado: ÚNICO POR TALLER (permite duplicar el taller con la misma
-   lista el año siguiente). Deriva del email → dedup natural entre filas de
-   hermanos dentro del mismo taller. */
-export function apoderadoId(tallerId, email) {
-  return String(tallerId) + ':ap_' + slug(String(email || '').toLowerCase());
+/* id del apoderado: GLOBAL, derivado del email → dedup natural. */
+export function apoderadoId(email) {
+  return 'ap_' + slug(String(email || '').toLowerCase());
+}
+export function membresiaId(tallerId, apId) {
+  return String(tallerId) + ':' + String(apId);
+}
+export function cobroId(tallerId, apId, periodo) {
+  return String(tallerId) + ':' + String(apId) + ':' + periodo;
 }
 
-/* --- Monto -----------------------------------------------------------------
-   Monto unitario de la mensualidad (CLP) desde el ambiente. Flow exige ≥ 350. */
-export function mensualidadCLP(env) {
-  const n = Math.round(Number(env.MENSUALIDAD_CLP));
-  return Number.isFinite(n) && n > 0 ? n : NaN;
+/* --- Montos (descuento % + beca) ------------------------------------------- */
+export function clampPct(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(Math.max(n, 0), 100) : 0;
+}
+/* Beca aplica si beca_pct>0 y el periodo cae en el rango (rango vacío = todo el taller). */
+export function becaAplica(periodo, becaPct, desde, hasta) {
+  if (!(Number(becaPct) > 0)) return false;
+  if (desde && periodo < desde) return false;
+  if (hasta && periodo > hasta) return false;
+  return true;
+}
+export function montoAjustado(base, descuentoPct, becaPct) {
+  const d = clampPct(descuentoPct), b = clampPct(becaPct);
+  return Math.max(0, Math.round(Number(base) * (1 - d / 100) * (1 - b / 100)));
 }
 
-/* --- Alerta de vencimiento (3 niveles) ------------------------------------
-   A partir del día de vencimiento del taller, para una cuota NO pagada:
-     nivel 3 'Fuera de plazo' (venció) · 2 'Vence pronto' (≤2 días) ·
-     1 'Por vencer' (≤5 días) · 0 al día. Las pagadas/pausadas → nivel 0. */
+/* --- Alerta de vencimiento (3 niveles) ------------------------------------- */
 export function pagoAlerta(periodo, diaVenc, estado, now = new Date()) {
-  if (estado === 'paid' || estado === 'paused') return { nivel: 0, label: '' };
+  if (estado === 'paid' || estado === 'paused' || estado === 'exento') return { nivel: 0, label: '' };
   const dia = Math.min(Math.max(Number(diaVenc) || 5, 1), 28);
-  // Vence al final del día `dia` del mes del periodo, hora de Chile (UTC-03 aprox.).
   const due = Date.parse(`${periodo}-${String(dia).padStart(2, '0')}T23:59:59-03:00`);
   if (Number.isNaN(due)) return { nivel: 0, label: '' };
   const days = (due - now.getTime()) / 86400000;
@@ -165,7 +165,6 @@ export function vencimientoISO(periodo, diaVenc) {
 }
 
 /* --- Acceso a datos (D1) --------------------------------------------------- */
-/* Cobro + datos del apoderado y del taller (para el link, el webhook y el asunto). */
 export async function getCobroJoin(db, id) {
   return db
     .prepare(
@@ -180,41 +179,6 @@ export async function getCobroJoin(db, id) {
     .first();
 }
 
-/* Alta/actualización de un apoderado y SU set de alumnos (reemplaza el set).
-   `ap` = { taller_id, nombre, email, telefono?, rut?, activo?, alumnos: [{ nombre, curso? }] }.
-   Idempotente por id (taller + email): reimportar la Sheet no duplica. */
-export async function upsertApoderado(db, ap) {
-  const now = new Date().toISOString();
-  const id = apoderadoId(ap.taller_id, ap.email);
-  const stmts = [];
-  const rut = ap.rut ? cleanRut(ap.rut) : null;
-  stmts.push(
-    db
-      .prepare(
-        `INSERT INTO apoderados (id, taller_id, nombre, email, telefono, rut, activo, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           taller_id = excluded.taller_id, nombre = excluded.nombre, email = excluded.email,
-           telefono = excluded.telefono, rut = excluded.rut, activo = excluded.activo,
-           updated_at = excluded.updated_at`
-      )
-      .bind(id, ap.taller_id, ap.nombre, String(ap.email).toLowerCase(), ap.telefono || null, rut, ap.activo === 0 ? 0 : 1, now, now)
-  );
-  // Reemplazar el set de alumnos de ESTE apoderado (fuente de verdad = la Sheet).
-  stmts.push(db.prepare('DELETE FROM alumnos WHERE apoderado_id = ?').bind(id));
-  for (const al of Array.isArray(ap.alumnos) ? ap.alumnos : []) {
-    if (!al || !al.nombre) continue;
-    stmts.push(
-      db
-        .prepare('INSERT INTO alumnos (id, apoderado_id, nombre, curso, activo, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind(id + ':' + slug(al.nombre), id, al.nombre, al.curso || null, al.activo === 0 ? 0 : 1, now)
-    );
-  }
-  await db.batch(stmts);
-  return { id };
-}
-
-/* --- Talleres -------------------------------------------------------------- */
 export async function getTaller(db, id) {
   return db.prepare('SELECT * FROM talleres WHERE id = ?').bind(id).first();
 }
@@ -222,68 +186,147 @@ export async function listTalleres(db) {
   const { results } = await db.prepare('SELECT * FROM talleres ORDER BY created_at DESC').all();
   return results || [];
 }
+export async function getApoderado(db, id) {
+  return db.prepare('SELECT * FROM apoderados WHERE id = ?').bind(id).first();
+}
 
-/* Genera los cobros de un taller: todos los meses de su rango (o solo `periodo`
-   si se pasa), para apoderados activos del taller con ≥1 alumno activo.
-   Idempotente: ON CONFLICT DO NOTHING → un mes ya generado NO se re-cobra ni
-   cambia su monto (congelado). monto = taller.monto × nº hijos. */
-export async function generateTaller(db, taller, periodo) {
+/* Alta/edición de un apoderado GLOBAL y su set de hijos.
+   `ap` = { nombre, email, telefono?, rut?, activo?, alumnos: [{nombre, curso?}] }.
+   Los hijos no listados quedan inactivos (no se borran → conserva historial/membresías). */
+export async function upsertApoderado(db, ap) {
   const now = new Date().toISOString();
-  const periodos = periodo ? [periodo] : periodRange(taller.mes_inicio, taller.mes_fin);
-  if (!periodos.length) return { periodos: 0, apoderados: 0 };
+  const id = apoderadoId(ap.email);
+  const rut = ap.rut ? cleanRut(ap.rut) : null;
+  const stmts = [];
+  stmts.push(
+    db.prepare(
+      `INSERT INTO apoderados (id, nombre, email, telefono, rut, activo, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, email=excluded.email,
+         telefono=excluded.telefono, rut=excluded.rut, activo=excluded.activo, updated_at=excluded.updated_at`
+    ).bind(id, ap.nombre, String(ap.email).toLowerCase(), ap.telefono || null, rut, ap.activo === 0 ? 0 : 1, now, now)
+  );
+  if (Array.isArray(ap.alumnos)) {
+    stmts.push(db.prepare('UPDATE alumnos SET activo = 0 WHERE apoderado_id = ?').bind(id));
+    for (const al of ap.alumnos) {
+      if (!al || !al.nombre) continue;
+      stmts.push(
+        db.prepare(
+          `INSERT INTO alumnos (id, apoderado_id, nombre, curso, activo, created_at)
+           VALUES (?, ?, ?, ?, 1, ?)
+           ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, curso=excluded.curso, activo=1`
+        ).bind(id + ':' + slug(al.nombre), id, al.nombre, al.curso || null, now)
+      );
+    }
+  }
+  await db.batch(stmts);
+  return { id };
+}
 
-  const { results } = await db
-    .prepare(
-      `SELECT a.id AS apoderado_id, COUNT(al.id) AS n, GROUP_CONCAT(al.nombre, ', ') AS alumnos
-       FROM apoderados a
-       JOIN alumnos al ON al.apoderado_id = a.id AND al.activo = 1
-       WHERE a.taller_id = ? AND a.activo = 1
-       GROUP BY a.id
-       HAVING n >= 1`
-    )
-    .bind(taller.id)
-    .all();
+/* Hijos activos de un apoderado. */
+export async function listAlumnos(db, apoderadoId) {
+  const { results } = await db.prepare('SELECT id, nombre, curso FROM alumnos WHERE apoderado_id = ? AND activo = 1 ORDER BY nombre').bind(apoderadoId).all();
+  return results || [];
+}
 
+/* Crea/actualiza una membresía (apoderado en un taller) y, si se pasan, sus hijos.
+   `m` = { tallerId, apoderadoId, descuento_pct?, beca_pct?, beca_desde?, beca_hasta?, alumnoIds? } */
+export async function setMembership(db, m) {
+  const now = new Date().toISOString();
+  const id = membresiaId(m.tallerId, m.apoderadoId);
+  const stmts = [];
+  stmts.push(
+    db.prepare(
+      `INSERT INTO membresias (id, taller_id, apoderado_id, descuento_pct, beca_pct, beca_desde, beca_hasta, activo, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+       ON CONFLICT(id) DO UPDATE SET descuento_pct=excluded.descuento_pct, beca_pct=excluded.beca_pct,
+         beca_desde=excluded.beca_desde, beca_hasta=excluded.beca_hasta, activo=1`
+    ).bind(id, m.tallerId, m.apoderadoId, clampPct(m.descuento_pct), clampPct(m.beca_pct), m.beca_desde || null, m.beca_hasta || null, now)
+  );
+  if (Array.isArray(m.alumnoIds)) {
+    stmts.push(db.prepare('DELETE FROM membresia_alumnos WHERE membresia_id = ?').bind(id));
+    for (const aid of m.alumnoIds) {
+      stmts.push(db.prepare('INSERT OR IGNORE INTO membresia_alumnos (membresia_id, alumno_id) VALUES (?, ?)').bind(id, aid));
+    }
+  }
+  await db.batch(stmts);
+  return { id };
+}
+
+/* Quita un apoderado de un taller: borra membresía, sus hijos de ese taller y los
+   cobros NO pagados. Conserva lo pagado (historial: "pagó aquí y se cambió"). */
+export async function removeMembership(db, tallerId, apoderadoId) {
+  const id = membresiaId(tallerId, apoderadoId);
+  await db.batch([
+    db.prepare('DELETE FROM membresia_alumnos WHERE membresia_id = ?').bind(id),
+    db.prepare('DELETE FROM membresias WHERE id = ?').bind(id),
+    db.prepare("DELETE FROM cobros WHERE taller_id = ? AND apoderado_id = ? AND estado != 'paid'").bind(tallerId, apoderadoId),
+  ]);
+}
+
+/* Genera/actualiza automáticamente los cobros de un taller (todo su rango) para
+   todas sus membresías activas con ≥1 hijo. Idempotente: lo PAGADO queda intacto;
+   lo pendiente se recalcula (monto, descuento, beca). opts.apoderadoId → solo uno. */
+export async function syncTaller(db, taller, opts = {}) {
+  const periodos = periodRange(taller.mes_inicio, taller.mes_fin);
+  if (!periodos.length) return { cobros: 0 };
+  let q =
+    `SELECT m.apoderado_id, m.descuento_pct, m.beca_pct, m.beca_desde, m.beca_hasta,
+            COUNT(al.id) AS n, GROUP_CONCAT(al.nombre, ', ') AS alumnos
+     FROM membresias m
+     JOIN membresia_alumnos ma ON ma.membresia_id = m.id
+     JOIN alumnos al ON al.id = ma.alumno_id AND al.activo = 1
+     JOIN apoderados a ON a.id = m.apoderado_id AND a.activo = 1
+     WHERE m.taller_id = ? AND m.activo = 1`;
+  const binds = [taller.id];
+  if (opts.apoderadoId) { q += ' AND m.apoderado_id = ?'; binds.push(opts.apoderadoId); }
+  q += ' GROUP BY m.id HAVING n >= 1';
+  const { results } = await db.prepare(q).bind(...binds).all();
+
+  const now = new Date().toISOString();
   const stmts = [];
   for (const r of results || []) {
-    const monto = Number(taller.monto) * Number(r.n);
+    const base = Number(taller.monto) * Number(r.n);
+    const desc = clampPct(r.descuento_pct);
     for (const per of periodos) {
-      const id = r.apoderado_id + ':' + per;
+      const beca = becaAplica(per, r.beca_pct, r.beca_desde, r.beca_hasta) ? clampPct(r.beca_pct) : 0;
+      const monto = montoAjustado(base, desc, beca);
+      const estado = monto <= 0 ? 'exento' : 'pending';
+      const id = cobroId(taller.id, r.apoderado_id, per);
       stmts.push(
-        db
-          .prepare(
-            `INSERT INTO cobros (id, apoderado_id, taller_id, periodo, n_alumnos, alumnos, monto, estado, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
-             ON CONFLICT(id) DO NOTHING`
-          )
-          .bind(id, r.apoderado_id, taller.id, per, Number(r.n), r.alumnos, monto, now)
+        db.prepare(
+          `INSERT INTO cobros (id, apoderado_id, taller_id, periodo, n_alumnos, alumnos, monto_base, descuento_pct, beca_pct, monto, estado, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             n_alumnos=excluded.n_alumnos, alumnos=excluded.alumnos, monto_base=excluded.monto_base,
+             descuento_pct=excluded.descuento_pct, beca_pct=excluded.beca_pct, monto=excluded.monto,
+             estado=CASE WHEN cobros.estado='paused' THEN 'paused' ELSE excluded.estado END
+           WHERE cobros.estado != 'paid'`
+        ).bind(id, r.apoderado_id, taller.id, per, Number(r.n), r.alumnos, base, desc, beca, monto, estado, now)
       );
     }
   }
   if (stmts.length) await db.batch(stmts);
-  return { periodos: periodos.length, apoderados: (results || []).length };
+  return { cobros: stmts.length };
 }
 
 /* --- Portal por RUT -------------------------------------------------------- */
-/* Busca por RUT (normalizado) en TODOS los talleres: una familia puede estar en
-   más de una edición. Devuelve sus cobros (pendientes e historial). null si no hay. */
 export async function lookupByRut(db, rut) {
   const r = cleanRut(rut);
   if (!r) return null;
-  const { results: aps } = await db.prepare('SELECT * FROM apoderados WHERE rut = ? AND activo = 1').bind(r).all();
-  if (!aps || !aps.length) return null;
-  const ids = aps.map((a) => a.id);
-  const marks = ids.map(() => '?').join(',');
+  const ap = await db.prepare('SELECT * FROM apoderados WHERE rut = ? AND activo = 1').bind(r).first();
+  if (!ap) return null;
   const { results: cobros } = await db
-    .prepare(`SELECT id, taller_id, periodo, n_alumnos, alumnos, monto, estado, paid_at FROM cobros WHERE apoderado_id IN (${marks}) ORDER BY periodo DESC`)
-    .bind(...ids)
+    .prepare(
+      `SELECT c.id, c.taller_id, c.periodo, c.n_alumnos, c.alumnos, c.monto, c.estado, c.paid_at, t.nombre AS taller_nombre
+       FROM cobros c LEFT JOIN talleres t ON t.id = c.taller_id
+       WHERE c.apoderado_id = ? ORDER BY c.periodo DESC`
+    )
+    .bind(ap.id)
     .all();
-  return { nombre: aps[0].nombre, email: aps[0].email, rut: aps[0].rut, apoderados: aps, cobros: cobros || [] };
+  return { nombre: ap.nombre, email: ap.email, rut: ap.rut, cobros: cobros || [] };
 }
 
-/* Cobros PENDIENTES de un RUT entre los ids pedidos (valida pertenencia por RUT
-   y que no estén pagados). Trae email/nombre para crear el pago. Base del pago
-   múltiple por RUT. */
 export async function pendingCobrosForRut(db, rut, ids) {
   const r = cleanRut(rut);
   const list = (Array.isArray(ids) ? ids : []).filter(Boolean);
@@ -294,7 +337,7 @@ export async function pendingCobrosForRut(db, rut, ids) {
       `SELECT c.*, a.email AS apoderado_email, a.nombre AS apoderado_nombre, t.nombre AS taller_nombre
        FROM cobros c JOIN apoderados a ON a.id = c.apoderado_id
        LEFT JOIN talleres t ON t.id = c.taller_id
-       WHERE a.rut = ? AND a.activo = 1 AND c.estado != 'paid' AND c.id IN (${marks})`
+       WHERE a.rut = ? AND a.activo = 1 AND c.estado IN ('pending','overdue') AND c.id IN (${marks})`
     )
     .bind(r, ...list)
     .all();

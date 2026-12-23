@@ -29,6 +29,7 @@ export async function onRequest({ request, env }) {
     .map((c) => ({
       id: c.id, periodo: c.periodo, periodoLabel: periodLabel(c.periodo),
       alumnos: c.alumnos, nAlumnos: c.n_alumnos, monto: c.monto, estado: c.estado,
+      taller: c.taller_nombre || null,
     }));
   const pagados = found.cobros
     .filter((c) => c.estado === 'paid')
