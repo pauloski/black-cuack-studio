@@ -51,6 +51,10 @@ export async function onRequest({ request, env }) {
     created = await flowPost(env, '/payment/create', params);
   } catch (e) {
     console.error('[pagos/checkout-multi] flow create:', e.message);
+    // Flow valida que el correo del apoderado sea real/entregable (code 1620).
+    if (/1620|userEmail|not valid/i.test(e.message)) {
+      return json({ error: 'El correo registrado del apoderado no es válido. Avísanos para corregirlo.' }, 400);
+    }
     return json({ error: 'No pudimos iniciar el pago. Intenta nuevamente.' }, 502);
   }
   if (!created?.url || !created?.token) {
