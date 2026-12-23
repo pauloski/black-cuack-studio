@@ -41,6 +41,7 @@ export async function onRequest({ request, env }) {
       ok: true,
       encontrado: true,
       apoderado: found.nombre,
+      email: found.email || null,
       rut: formatRut(found.rut),
       pendientes,
       pagados,

@@ -4,125 +4,116 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <title>Pago mensualidad · Taller Animakids</title>
+  <title>Portal de pagos</title>
   <style>
     :root {
-      --bg: #eef2f9; --bg2: #e4e9f3;
-      --card: #ffffff; --line: #e6e8ef; --line2: #eef0f6;
-      --fg: #1e2430; --muted: #6b7280; --muted2: #9aa1ad;
-      --brand: #f5b301; --brand-ink: #3a2e00;
-      --accent: #2563eb;
-      --ok: #16a34a; --ok-bg: #e9f7ef; --bad: #dc2626; --bad-bg: #fdecec; --warn: #b45309; --warn-bg: #fff6e6;
-      --shadow: 0 8px 30px rgba(26,34,54,.10);
+      --bg:#f3f4f7; --card:#ffffff; --line:#e6e8ef; --line2:#eef0f6;
+      --fg:#1e2430; --muted:#6b7280; --muted2:#9aa1ad;
+      --brand:#f5b301; --brand-ink:#3a2e00;
+      --accent:#2563eb; --accent-bg:#eef4ff;
+      --pay:#16a34a; --pay-h:#15903f;
+      --ok:#16a34a; --ok-bg:#e9f7ef; --bad:#dc2626; --bad-bg:#fdecec; --warn:#b45309; --warn-bg:#fff6e6;
+      --info-bg:#eef4ff; --shadow:0 1px 3px rgba(26,34,54,.06), 0 8px 24px rgba(26,34,54,.05);
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100dvh; color: var(--fg);
-      background: radial-gradient(1200px 500px at 50% -10%, var(--bg) 0%, var(--bg2) 100%);
-      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      display: grid; place-items: start center; padding: 32px 16px 56px;
-    }
-    .card {
-      width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--line);
-      border-radius: 20px; padding: 28px 26px; box-shadow: var(--shadow);
-    }
-    .head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
-    .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--brand); display: grid; place-items: center; font-size: 19px; }
-    .brand { font-weight: 800; font-size: 14px; letter-spacing: .2px; }
-    .brand small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: .3px; }
-    h1 { font-size: 21px; margin: 2px 0 4px; }
-    .muted { color: var(--muted); }
-    label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
-    input[type=text] {
-      width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 12px;
-      font-size: 17px; color: var(--fg); background: #fbfcfe; outline: none;
-    }
-    input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
-    button {
-      width: 100%; border: 0; border-radius: 12px; padding: 15px 18px; font-size: 16px; font-weight: 800;
-      background: var(--brand); color: var(--brand-ink); cursor: pointer; transition: filter .15s;
-    }
-    button:hover { filter: brightness(.97); }
-    button:disabled { opacity: .55; cursor: default; }
-    button.ghost { background: #fff; border: 1.5px solid var(--line); color: var(--fg); font-weight: 700; }
-    .rows { margin: 18px 0; }
-    .row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line2); }
-    .row:last-child { border-bottom: 0; }
-    .row .k { color: var(--muted); }
-    .row .v { text-align: right; font-weight: 700; }
-    .total { font-size: 26px; font-weight: 800; }
-    .item {
-      display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 1.5px solid var(--line);
-      border-radius: 13px; margin-bottom: 10px; cursor: pointer; background: #fff;
-    }
-    .item.sel { border-color: var(--accent); background: #f5f8ff; }
-    .item.primary { border-color: var(--accent); border-width: 2px; background: #eef4ff; }
-    .item.primary .mes { font-size: 17px; }
-    .item input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; }
-    .item .info { flex: 1; min-width: 0; }
-    .item .mes { font-weight: 700; display: block; }
-    .item .sub { font-size: 13px; color: var(--muted); display: block; margin-top: 1px; }
-    .item .mnt { font-weight: 800; white-space: nowrap; }
-    .tagnow { display: inline-block; font-size: 11px; font-weight: 800; color: var(--accent); background: #e4ecff; padding: 1px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
-    .futurelbl { font-size: 12px; font-weight: 700; color: var(--muted2); text-transform: uppercase; letter-spacing: .4px; margin: 6px 2px 8px; }
-    .selbar { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 12px; font-weight: 700; }
-    .banner { border-radius: 13px; padding: 13px 15px; margin-bottom: 18px; font-weight: 700; font-size: 14px; display: flex; gap: 9px; align-items: center; }
-    .banner.ok { background: var(--ok-bg); color: var(--ok); }
-    .banner.bad { background: var(--bad-bg); color: var(--bad); }
-    .banner.warn { background: var(--warn-bg); color: var(--warn); }
-    .pill { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
-    .pill.ok { background: var(--ok-bg); color: var(--ok); }
-    .pill.pend { background: var(--warn-bg); color: var(--warn); }
-    .big-ok { text-align: center; padding: 8px 0 4px; }
-    .big-ok .circle { width: 68px; height: 68px; border-radius: 50%; background: var(--ok-bg); color: var(--ok); display: grid; place-items: center; margin: 4px auto 14px; }
-    .secure { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 16px; color: var(--muted2); font-size: 12.5px; }
-    details { margin-top: 16px; }
-    summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 14px; }
-    .hist { padding: 9px 0; border-bottom: 1px solid var(--line2); display: flex; justify-content: space-between; font-size: 14px; }
-    .err { color: var(--bad); font-size: 13.5px; margin: 8px 0 0; min-height: 18px; }
-    .center { text-align: center; }
-    a { color: var(--accent); }
-    .sp { margin-top: 12px; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100dvh; color:var(--fg); background:var(--bg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    /* Top bar (estilo Entel) */
+    .topbar { background:var(--card); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:5; }
+    .logo { width:32px; height:32px; border-radius:9px; background:var(--brand); display:grid; place-items:center; font-size:18px; }
+    .wordmark { font-weight:800; font-size:15px; } .wordmark small { display:block; color:var(--muted); font-weight:500; font-size:11.5px; }
+    /* Banda título (estilo Movistar) */
+    .band { background:var(--accent); color:#fff; text-align:center; font-weight:800; font-size:16px; padding:13px; letter-spacing:.2px; }
+    .narrow { max-width:460px; margin:40px auto; padding:0 16px; }
+    .wrap { max-width:980px; margin:28px auto; padding:0 16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
+    .pad { padding:26px 24px; }
+    h1 { font-size:21px; margin:0 0 4px; } h2 { font-size:16px; margin:0; }
+    .muted { color:var(--muted); } .center { text-align:center; }
+    label { display:block; font-size:13px; color:var(--muted); margin:0 0 6px; font-weight:600; }
+    .inputwrap { position:relative; }
+    .inputwrap svg { position:absolute; left:13px; top:50%; transform:translateY(-50%); color:var(--muted2); }
+    input[type=text] { width:100%; padding:13px 14px; border:1.5px solid var(--line); border-radius:12px; font-size:17px; color:var(--fg); background:#fbfcfe; outline:none; }
+    input.hasicon { padding-left:42px; }
+    input[type=text]:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+    button { width:100%; border:0; border-radius:12px; padding:14px 18px; font-size:16px; font-weight:800; cursor:pointer; transition:filter .15s, background .15s; background:var(--brand); color:var(--brand-ink); }
+    button:hover { filter:brightness(.97); } button:disabled { opacity:.5; cursor:default; }
+    button.pay { background:var(--pay); color:#fff; } button.pay:hover { background:var(--pay-h); filter:none; }
+    button.ghost { background:#fff; border:1.5px solid var(--line); color:var(--fg); font-weight:700; }
+    /* Portal dos columnas (estilo Movistar) */
+    .portal { display:grid; grid-template-columns:1fr 330px; gap:18px; align-items:start; }
+    .col-side { position:sticky; top:84px; display:flex; flex-direction:column; gap:14px; }
+    .item { display:flex; align-items:center; gap:14px; padding:16px 18px; background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:12px; cursor:pointer; box-shadow:var(--shadow); }
+    .item.sel { border-color:var(--accent); background:var(--accent-bg); }
+    .item.primary { border-color:var(--accent); border-width:1.5px; }
+    .item input { width:22px; height:22px; accent-color:var(--accent); flex:0 0 auto; }
+    .item .info { flex:1; min-width:0; }
+    .item .mes { font-weight:700; display:block; font-size:16px; }
+    .item .sub { font-size:13px; color:var(--muted); display:block; margin-top:2px; }
+    .item .mnt { text-align:right; white-space:nowrap; } .item .mnt b { font-size:17px; } .item .mnt span { display:block; font-size:12px; color:var(--muted); }
+    .tagnow { display:inline-block; font-size:11px; font-weight:800; color:#fff; background:var(--accent); padding:1px 8px; border-radius:999px; margin-left:8px; vertical-align:middle; }
+    .futurelbl { font-size:12px; font-weight:700; color:var(--muted2); text-transform:uppercase; letter-spacing:.4px; margin:16px 2px 10px; }
+    .side-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow:var(--shadow); }
+    .side-card .lbl { color:var(--muted); font-size:13px; } .side-card .big { font-weight:800; font-size:16px; }
+    .payrow { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; }
+    .payrow .total { font-size:24px; font-weight:800; }
+    .infobar { display:flex; gap:9px; align-items:center; background:var(--info-bg); border:1px solid #dbe6ff; color:#1e40af; border-radius:12px; padding:12px 14px; font-size:13.5px; margin:4px 0 12px; }
+    .field { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:13px 16px; box-shadow:var(--shadow); font-size:14px; }
+    .field .k { color:var(--muted); font-size:12px; display:block; margin-bottom:2px; }
+    .protected { display:flex; align-items:center; justify-content:center; gap:7px; color:var(--muted2); font-size:12.5px; }
+    .banner { border-radius:13px; padding:13px 15px; margin-bottom:16px; font-weight:700; font-size:14px; display:flex; gap:9px; align-items:center; }
+    .banner.ok { background:var(--ok-bg); color:var(--ok); } .banner.bad { background:var(--bad-bg); color:var(--bad); } .banner.warn { background:var(--warn-bg); color:var(--warn); }
+    .pill { display:inline-block; font-size:12px; font-weight:800; padding:3px 10px; border-radius:999px; }
+    .pill.ok { background:var(--ok-bg); color:var(--ok); } .pill.pend { background:var(--warn-bg); color:var(--warn); }
+    .big-ok .circle { width:68px; height:68px; border-radius:50%; background:var(--ok-bg); color:var(--ok); display:grid; place-items:center; margin:4px auto 14px; }
+    .total-xl { font-size:26px; font-weight:800; }
+    details { margin-top:16px; } summary { cursor:pointer; color:var(--muted); font-weight:600; font-size:14px; }
+    .hist { padding:9px 0; border-bottom:1px solid var(--line2); display:flex; justify-content:space-between; font-size:14px; }
+    .err { color:var(--bad); font-size:13.5px; margin:8px 0 0; min-height:18px; }
+    .rows .row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid var(--line2); } .rows .row:last-child { border-bottom:0; }
+    .rows .k { color:var(--muted); } .rows .v { text-align:right; font-weight:700; } .rows .total { font-size:24px; }
+    a { color:var(--accent); } .sp { margin-top:12px; }
+    @media (max-width:760px){ .portal { grid-template-columns:1fr; } .col-side { position:static; } }
   </style>
 </head>
 <body>
-  <main class="card" id="app"><p class="muted center">Cargando…</p></main>
+  <div id="root"></div>
 
   <script>
     const qs = new URLSearchParams(location.search);
     const c = qs.get('c') || '';
     const status = qs.get('status') || '';
     const amt = qs.get('amt') || '';
-    const app = document.getElementById('app');
+    const root = document.getElementById('root');
 
     const CLP = (n) => '$' + Number(n || 0).toLocaleString('es-CL');
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-    const lockSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-    const head = (brand) => `<div class="head"><div class="logo">🦆</div><div class="brand">${esc(brand || 'Pago de mensualidad')}<small>Pago en línea</small></div></div>`;
-    const secure = `<div class="secure">${lockSvg} Pago seguro con Webpay / tarjetas vía Flow</div>`;
+    const ICON = {
+      lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+      user: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+      info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 11v5M12 7.5v.5"/></svg>',
+      receipt: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.4"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>',
+    };
+    const topbar = (sub) => `<div class="topbar"><div class="logo">🦆</div><div class="wordmark">${esc(sub || 'Portal de pagos')}<small>Pago en línea seguro</small></div></div>`;
 
     /* ---------- Modo 1: confirmación tras volver de Flow ---------- */
     function renderConfirm() {
       if (status === 'paid') {
-        app.innerHTML = `${head()}
-          <div class="big-ok">
-            <div class="circle"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>
-            <h1>¡Pago recibido!</h1>
-            ${amt ? `<p class="total" style="margin:6px 0">${CLP(amt)}</p>` : ''}
-            <p class="muted">Gracias. Flow te envió el comprobante a tu correo.</p>
-          </div>
-          <a href="/animakids/pagos"><button class="ghost sp">Ver mis mensualidades</button></a>`;
+        root.innerHTML = `${topbar()}<div class="narrow"><div class="card pad big-ok center">
+          <div class="circle"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <h1>¡Pago recibido!</h1>
+          ${amt ? `<p class="total-xl" style="margin:6px 0">${CLP(amt)}</p>` : ''}
+          <p class="muted">Gracias. Flow te envió el comprobante a tu correo.</p>
+          <a href="/animakids/pagos"><button class="ghost sp">Ver mis mensualidades</button></a>
+        </div></div>`;
         return;
       }
       const m = {
-        rejected: ['bad', 'El pago fue rechazado.'],
-        canceled: ['bad', 'El pago fue anulado.'],
-        pending: ['warn', 'Tu pago quedó pendiente de confirmación.'],
-        unknown: ['warn', 'No pudimos confirmar el estado del pago.'],
+        rejected: ['bad', 'El pago fue rechazado.'], canceled: ['bad', 'El pago fue anulado.'],
+        pending: ['warn', 'Tu pago quedó pendiente de confirmación.'], unknown: ['warn', 'No pudimos confirmar el estado del pago.'],
       }[status] || ['warn', 'No pudimos confirmar el estado del pago.'];
-      app.innerHTML = `${head()}<div class="banner ${m[0]}">${m[1]}</div>
-        <p class="muted">Puedes intentarlo nuevamente.</p>
-        <a href="/animakids/pagos"><button class="sp">Volver a intentar</button></a>`;
+      root.innerHTML = `${topbar()}<div class="narrow"><div class="card pad">
+        <div class="banner ${m[0]}">${m[1]}</div><p class="muted">Puedes intentarlo nuevamente.</p>
+        <a href="/animakids/pagos"><button class="sp">Volver a intentar</button></a></div></div>`;
     }
 
     /* ---------- Modo 2: link personal (?c=token) ---------- */
@@ -140,24 +131,22 @@
       const pagado = info.estado === 'paid';
       const venceTxt = info.vencimiento ? new Date(info.vencimiento + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'long' }) : '';
       const alertaBanner = (!pagado && info.alerta && info.alerta.nivel)
-        ? `<div class="banner ${info.alerta.nivel === 3 ? 'bad' : 'warn'}">${info.alerta.nivel === 3 ? '⏰ Pago fuera de plazo' : '⏳ ' + esc(info.alerta.label)}${venceTxt ? ' · vencía el ' + venceTxt : ''}</div>`
-        : '';
-      app.innerHTML = `${head(info.taller)}
+        ? `<div class="banner ${info.alerta.nivel === 3 ? 'bad' : 'warn'}">${info.alerta.nivel === 3 ? '⏰ Pago fuera de plazo' : '⏳ ' + esc(info.alerta.label)}${venceTxt ? ' · vencía el ' + venceTxt : ''}</div>` : '';
+      let cta;
+      if (pagado) cta = `<div class="banner ok">✓ Esta mensualidad ya está pagada${info.paidAt ? ' (' + new Date(info.paidAt).toLocaleDateString('es-CL') + ')' : ''}.</div>`;
+      else if (info.pendientesAntes > 0) cta = `<div class="banner warn">⚠️ Tienes ${info.pendientesAntes} mes(es) anterior(es) sin pagar${info.primerPendiente ? ' (desde ' + esc(info.primerPendiente) + ')' : ''}. Debes pagarlos en orden antes de este mes.</div><a href="/animakids/pagos"><button class="pay">Pagar en orden con mi RUT</button></a>`;
+      else cta = `<button id="pay" class="pay">Pagar ahora</button><div class="protected sp">${ICON.lock} Tu pago está protegido · Webpay / Flow</div>`;
+      root.innerHTML = `${topbar(info.taller)}<div class="narrow"><div class="card pad">
         ${alertaBanner}
         <h1>Mensualidad ${esc(info.periodoLabel)}</h1>
-        <p class="muted">Hola ${esc(info.apoderado)} 👋</p>
-        <div class="rows">
+        <p class="muted">Hola ${esc(info.apoderado)}</p>
+        <div class="rows" style="margin:16px 0">
           <div class="row"><span class="k">${info.nAlumnos > 1 ? 'Niños/as' : 'Niño/a'}</span><span class="v">${esc(info.alumnos || '—')}</span></div>
           ${venceTxt && !pagado ? `<div class="row"><span class="k">Vence</span><span class="v">${venceTxt}</span></div>` : ''}
           <div class="row"><span class="k">Estado</span><span class="v">${pagado ? '<span class="pill ok">Pagada</span>' : '<span class="pill pend">Pendiente</span>'}</span></div>
           <div class="row"><span class="k">Total a pagar</span><span class="v total">${CLP(info.monto)}</span></div>
         </div>
-        ${pagado
-          ? `<div class="banner ok">✓ Esta mensualidad ya está pagada${info.paidAt ? ' (' + new Date(info.paidAt).toLocaleDateString('es-CL') + ')' : ''}.</div>`
-          : (info.pendientesAntes > 0
-            ? `<div class="banner warn">⚠️ Tienes ${info.pendientesAntes} mes(es) anterior(es) sin pagar${info.primerPendiente ? ' (desde ' + esc(info.primerPendiente) + ')' : ''}. Debes pagarlos en orden antes de este mes.</div>
-               <a href="/animakids/pagos"><button>Pagar en orden con mi RUT</button></a>${secure}`
-            : `<button id="pay">Pagar ahora</button>${secure}`)}`;
+        ${cta}</div></div>`;
       const b = document.getElementById('pay');
       if (b) b.addEventListener('click', () => pagarPersonal(b));
     }
@@ -166,22 +155,26 @@
         const r = await fetch('/api/pagos/info?c=' + encodeURIComponent(c));
         const d = await r.json().catch(() => null);
         if (r.ok && d && d.ok) return renderPersonal(d);
-        app.innerHTML = `${head()}<h1>Link no válido</h1><p class="muted">${esc((d && d.error) || 'No pudimos cargar el cobro.')} Escríbenos y lo resolvemos.</p>`;
-      } catch { app.innerHTML = `${head()}<h1>Sin conexión</h1><p class="muted">Revisa tu internet e intenta de nuevo.</p>`; }
+        root.innerHTML = `${topbar()}<div class="narrow"><div class="card pad"><h1>Link no válido</h1><p class="muted">${esc((d && d.error) || 'No pudimos cargar el cobro.')} Escríbenos y lo resolvemos.</p></div></div>`;
+      } catch { root.innerHTML = `${topbar()}<div class="narrow"><div class="card pad"><h1>Sin conexión</h1><p class="muted">Revisa tu internet e intenta de nuevo.</p></div></div>`; }
     }
 
-    /* ---------- Modo 3: portal por RUT (por defecto) ---------- */
+    /* ---------- Modo 3: portal por RUT (por defecto, estilo Entel) ---------- */
     let RUT = '';
     function renderPortal(msg) {
-      app.innerHTML = `${head()}
-        <h1>Paga tu mensualidad</h1>
-        <p class="muted">Ingresa tu RUT para ver tus cuotas.</p>
-        <div class="sp"></div>
-        <label>RUT del apoderado</label>
-        <input type="text" id="rut" inputmode="text" placeholder="12.345.678-9" autocomplete="off" />
+      root.innerHTML = `${topbar()}<div class="narrow"><div class="card pad center">
+        <h1 style="text-align:center">Paga tu mensualidad</h1>
+        <div style="margin:18px auto"><div style="width:96px;height:96px;border-radius:50%;background:var(--accent-bg);display:grid;place-items:center;margin:0 auto">${ICON.receipt}</div></div>
+        <p class="muted" style="text-align:center">Ingresa el RUT del apoderado para ver y pagar tus mensualidades.</p>
+        <div style="text-align:left;margin-top:16px">
+          <label>RUT del apoderado</label>
+          <div class="inputwrap">${ICON.user}<input type="text" id="rut" class="hasicon" placeholder="12.345.678-9" autocomplete="off" /></div>
+          <p class="muted" style="font-size:12.5px;margin:6px 2px 0">Ejemplo: 20.222.123-K</p>
+        </div>
         <p class="err" id="rerr">${msg || ''}</p>
-        <button id="ver">Ver mis cuotas</button>
-        ${secure}`;
+        <button id="ver" class="sp">Ingresar</button>
+        <div class="infobar" style="margin-top:16px">${ICON.info} Paga de forma segura con Webpay / tarjetas vía Flow.</div>
+      </div></div>`;
       const inp = document.getElementById('rut');
       inp.value = RUT; inp.focus();
       document.getElementById('ver').addEventListener('click', () => buscar(inp.value));
@@ -203,53 +196,55 @@
     }
 
     function renderResultado(d) {
-      const pend = d.pendientes || [];
+      const pend = (d.pendientes || []).slice().sort((a, b) => a.periodo.localeCompare(b.periodo));
       const histHtml = (d.pagados || []).length
         ? `<details><summary>Pagos anteriores (${d.pagados.length})</summary>${d.pagados.map((p) =>
-            `<div class="hist"><span>${esc(p.periodoLabel)}</span><span class="muted">${CLP(p.monto)} · ${p.paidAt ? new Date(p.paidAt).toLocaleDateString('es-CL') : ''}</span></div>`).join('')}</details>`
-        : '';
+            `<div class="hist"><span>${esc(p.periodoLabel)}</span><span class="muted">${CLP(p.monto)} · ${p.paidAt ? new Date(p.paidAt).toLocaleDateString('es-CL') : ''}</span></div>`).join('')}</details>` : '';
 
       if (!pend.length) {
-        app.innerHTML = `${head()}
+        root.innerHTML = `${topbar()}<div class="band">Portal de pagos</div><div class="narrow"><div class="card pad">
           <div class="banner ok">✓ ¡Estás al día! No tienes mensualidades pendientes.</div>
-          <p class="muted">Hola ${esc(d.apoderado)} (${esc(d.rut)}).</p>
-          ${histHtml}
-          <a href="/animakids/pagos"><button class="ghost sp">Consultar otro RUT</button></a>`;
+          <p class="muted">Hola ${esc(d.apoderado)} (${esc(d.rut)}).</p>${histHtml}
+          <a href="/animakids/pagos"><button class="ghost sp">Consultar otro RUT</button></a></div></div>`;
         return;
       }
 
-      // Orden cronológico: el mes que CORRESPONDE pagar (el más antiguo pendiente) va primero.
-      pend.sort((a, b) => a.periodo.localeCompare(b.periodo));
-
       const itemHtml = (p, i) => `
-          <label class="item" data-i="${i}">
-            <input type="checkbox" value="${esc(p.id)}" data-monto="${p.monto}" data-i="${i}" />
-            <span class="info"><span class="mes">${esc(p.periodoLabel)}${i === 0 ? '<span class="tagnow">A pagar ahora</span>' : ''}</span><span class="sub">${esc(p.alumnos || '')}${p.nAlumnos > 1 ? ' · ' + p.nAlumnos + ' cupos' : ''}${p.taller ? ' · ' + esc(p.taller) : ''}</span></span>
-            <span class="mnt">${CLP(p.monto)}</span>
-          </label>`;
-      const primero = itemHtml(pend[0], 0);
+        <label class="item" data-i="${i}">
+          <input type="checkbox" value="${esc(p.id)}" data-monto="${p.monto}" data-i="${i}" />
+          <span class="info"><span class="mes">${esc(p.periodoLabel)}${i === 0 ? '<span class="tagnow">A pagar ahora</span>' : ''}</span><span class="sub">${esc(p.alumnos || '')}${p.nAlumnos > 1 ? ' · ' + p.nAlumnos + ' cupos' : ''}${p.taller ? ' · ' + esc(p.taller) : ''}</span></span>
+          <span class="mnt"><b>${CLP(p.monto)}</b><span>Mensualidad</span></span>
+        </label>`;
       const futuros = pend.slice(1).map((p, k) => itemHtml(p, k + 1)).join('');
 
-      app.innerHTML = `${head()}
-        <h1>Hola ${esc(d.apoderado)} 👋</h1>
-        <p class="muted">${esc(d.rut)} · ${pend.length} mensualidad${pend.length > 1 ? 'es' : ''} pendiente${pend.length > 1 ? 's' : ''}. Paga en orden, partiendo por la más antigua.</p>
-        <div class="sp"></div>
-        <div id="lista">
-          ${primero}
-          ${futuros ? `<div class="futurelbl">Meses siguientes (opcional)</div>${futuros}` : ''}
-        </div>
-        <p class="err" id="perr"></p>
-        <div class="selbar"><span>Total seleccionado</span><span class="total" id="tot">${CLP(0)}</span></div>
-        <button id="pay">Pagar seleccionadas</button>
-        ${histHtml}
-        ${secure}`;
+      root.innerHTML = `${topbar()}<div class="band">Portal de pagos</div>
+        <div class="wrap"><div class="portal">
+          <div class="col-main">
+            <p class="muted" style="margin:0 0 14px">Hola <b>${esc(d.apoderado)}</b> · ${pend.length} mensualidad${pend.length > 1 ? 'es' : ''} pendiente${pend.length > 1 ? 's' : ''}. Paga en orden, partiendo por la más antigua.</p>
+            <div id="lista">
+              ${itemHtml(pend[0], 0)}
+              ${futuros ? `<div class="futurelbl">Meses siguientes (opcional)</div>${futuros}` : ''}
+            </div>
+            <div class="infobar">${ICON.info} Tu banco puede pedir doble validación. Ten a mano tus claves.</div>
+            ${d.email ? `<div class="field"><span class="k">Enviaremos tu comprobante a</span>${esc(d.email)}</div>` : ''}
+            ${histHtml}
+          </div>
+          <aside class="col-side">
+            <div class="side-card"><span class="lbl">Estás pagando</span><div class="big">${esc(d.apoderado)}</div><span class="lbl">RUT ${esc(d.rut)}</span></div>
+            <div class="side-card">
+              <div class="payrow"><span class="lbl">Monto a pagar</span><span class="total" id="tot">${CLP(0)}</span></div>
+              <button id="pay" class="pay">Pagar</button>
+              <p class="err" id="perr"></p>
+            </div>
+            <div class="protected">${ICON.lock} Tu pago está protegido · Webpay / Flow</div>
+          </aside>
+        </div></div>`;
 
       const lista = document.getElementById('lista');
-      const boxes = Array.from(lista.querySelectorAll('input[type=checkbox]')); // en orden cronológico
-      // Regla de orden: la selección debe ser un prefijo contiguo (no saltarse meses).
-      const enforce = (changed) => {
-        const i = Number(changed.dataset.i);
-        if (changed.checked) { for (let k = 0; k <= i; k++) boxes[k].checked = true; }
+      const boxes = Array.from(lista.querySelectorAll('input[type=checkbox]'));
+      const enforce = (ch) => {
+        const i = Number(ch.dataset.i);
+        if (ch.checked) { for (let k = 0; k <= i; k++) boxes[k].checked = true; }
         else { for (let k = i; k < boxes.length; k++) boxes[k].checked = false; }
       };
       const recalc = () => {
@@ -258,10 +253,10 @@
         document.getElementById('tot').textContent = CLP(t);
         const b = document.getElementById('pay');
         b.disabled = n === 0;
-        b.textContent = n === 0 ? 'Selecciona al menos una' : (n > 1 ? `Pagar ${n} mensualidades` : 'Pagar mensualidad');
+        b.textContent = n === 0 ? 'Selecciona un mes' : (n > 1 ? `Pagar ${n} meses` : 'Pagar');
       };
       lista.addEventListener('change', (e) => { if (e.target.matches('input[type=checkbox]')) { enforce(e.target); recalc(); } });
-      boxes[0].checked = true; recalc(); // por defecto, el mes que corresponde
+      boxes[0].checked = true; recalc();
       document.getElementById('pay').addEventListener('click', pagarMulti);
     }
 
@@ -276,7 +271,7 @@
         if (r.ok && d && d.redirect) { location.href = d.redirect; return; }
         err.textContent = (d && d.error) || 'No pudimos iniciar el pago.';
       } catch { err.textContent = 'Problema de conexión.'; }
-      b.disabled = false; b.textContent = 'Pagar seleccionadas';
+      b.disabled = false; b.textContent = 'Pagar';
     }
 
     /* ---------- Router ---------- */
