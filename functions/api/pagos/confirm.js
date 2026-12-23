@@ -35,42 +35,51 @@ export async function onRequest({ request, env }) {
   const status = Number(payment?.status);
   const paid = status === FLOW_STATUS.PAID;
 
-  /* Localizar el cobro: por el token del intento, o por `optional.cobro` (respaldo
-     si el UPDATE del token en checkout falló). */
-  let cobro = await env.ORDERS_DB.prepare('SELECT * FROM cobros WHERE flow_token = ?').bind(token).first();
-  if (!cobro && payment?.optional) {
+  /* Localizar el/los cobro(s) de este pago. Un pago puede cubrir VARIOS cobros
+     (pago múltiple por RUT): todos comparten el mismo flow_token. Respaldo por
+     `optional.cobros` (array) si el UPDATE del token en checkout falló. */
+  let cobros = (await env.ORDERS_DB.prepare('SELECT * FROM cobros WHERE flow_token = ?').bind(token).all()).results || [];
+  if (!cobros.length && payment?.optional) {
     try {
       const o = JSON.parse(payment.optional);
-      if (o?.cobro) cobro = await env.ORDERS_DB.prepare('SELECT * FROM cobros WHERE id = ?').bind(o.cobro).first();
+      const ids = Array.isArray(o?.cobros) ? o.cobros : o?.cobro ? [o.cobro] : [];
+      for (const id of ids) {
+        const c = await env.ORDERS_DB.prepare('SELECT * FROM cobros WHERE id = ?').bind(id).first();
+        if (c) cobros.push(c);
+      }
     } catch {
       /* optional no parseable: se ignora */
     }
   }
-  if (!cobro) {
+  if (!cobros.length) {
     // No hay a qué asociarlo. Respondemos 200 para que Flow no reintente infinito.
     console.error('[pagos/confirm] cobro no encontrado para token', token);
     return new Response('OK', { status: 200 });
   }
 
-  if (paid && Number(payment.amount) !== Number(cobro.monto)) {
-    console.error('[pagos/confirm] DESCUADRE de monto en', cobro.id, '· esperado', cobro.monto, '· Flow reporta', payment.amount);
+  const totalEsperado = cobros.reduce((s, c) => s + Number(c.monto), 0);
+  if (paid && Number(payment.amount) !== totalEsperado) {
+    console.error('[pagos/confirm] DESCUADRE de monto · esperado', totalEsperado, '· Flow reporta', payment.amount, '· cobros', cobros.map((c) => c.id).join(','));
   }
 
   /* Solo actuamos sobre PAGADA. Un rechazo/anulación deja el cobro 'pending' para
-     que el apoderado pueda reintentar con el mismo link. El guard estado!='paid'
-     da idempotencia si Flow reintenta el webhook. */
+     reintentar. El guard estado!='paid' da idempotencia si Flow reintenta. */
   if (paid) {
+    const now = new Date().toISOString();
     try {
-      await env.ORDERS_DB
-        .prepare("UPDATE cobros SET estado = 'paid', paid_at = ?, flow_token = ?, flow_order = ? WHERE id = ? AND estado != 'paid'")
-        .bind(new Date().toISOString(), token, payment?.flowOrder ?? cobro.flow_order ?? null, cobro.id)
-        .run();
+      await env.ORDERS_DB.batch(
+        cobros.map((c) =>
+          env.ORDERS_DB
+            .prepare("UPDATE cobros SET estado = 'paid', paid_at = ?, flow_token = ?, flow_order = ? WHERE id = ? AND estado != 'paid'")
+            .bind(now, token, payment?.flowOrder ?? c.flow_order ?? null, c.id)
+        )
+      );
     } catch (e) {
-      console.error('[pagos/confirm] no se pudo marcar pagado', cobro.id, e.message);
+      console.error('[pagos/confirm] no se pudo marcar pagado', cobros.map((c) => c.id).join(','), e.message);
       return new Response('Retry', { status: 500 });
     }
   }
 
-  console.log('[pagos/confirm]', cobro.id, 'status', status, paid ? '→ PAGADA' : '');
+  console.log('[pagos/confirm]', cobros.map((c) => c.id).join(','), 'status', status, paid ? '→ PAGADA' : '');
   return new Response('OK', { status: 200 });
 }

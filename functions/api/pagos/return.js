@@ -2,11 +2,10 @@
 
    Flow devuelve al cliente con un POST. Esto es solo presentación: el cobro se da
    por válido en /api/pagos/confirm (corre aunque el apoderado cierre el navegador).
-   Redirige a la página de pago con el estado y, si se puede, re-firma el link para
-   que la página muestre el detalle del cobro. */
+   Redirige a la página de pago con el estado y el monto, para mostrar un mensaje
+   de confirmación claro (sirve igual para pago individual o múltiple). */
 
 import { flowGet, FLOW_STATUS } from '../../_lib/flow.js';
-import { signLink } from '../../_lib/pagos.js';
 
 const PAGE = '/animakids/pagos';
 const seeOther = (location) => new Response(null, { status: 303, headers: { Location: location } });
@@ -45,17 +44,6 @@ export async function onRequest({ request, env }) {
         : status === FLOW_STATUS.CANCELED ? 'canceled'
           : 'pending';
 
-  // Re-firmar el link (desde optional.cobro) para que la página recupere el detalle.
-  let c = '';
-  try {
-    if (payment?.optional && env.PAGOS_LINK_SECRET) {
-      const o = JSON.parse(payment.optional);
-      if (o?.cobro) c = await signLink(env.PAGOS_LINK_SECRET, o.cobro);
-    }
-  } catch {
-    /* sin link: la página mostrará solo el estado */
-  }
-
-  const q = (c ? 'c=' + encodeURIComponent(c) + '&' : '') + 'status=' + label;
-  return seeOther(PAGE + '?' + q);
+  const amt = Number(payment?.amount) || 0;
+  return seeOther(PAGE + '?status=' + label + (amt ? '&amt=' + amt : ''));
 }

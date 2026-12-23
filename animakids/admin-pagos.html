@@ -109,6 +109,7 @@
         <div><label>Nombre apoderado</label><input id="apNombre" placeholder="Juan Pérez" /></div>
         <div><label>Email</label><input id="apEmail" placeholder="juan@email.com" /></div>
         <div><label>Teléfono (569…)</label><input id="apTel" placeholder="56912345678" /></div>
+        <div><label>RUT (para el portal por RUT)</label><input id="apRut" placeholder="12.345.678-9" /></div>
         <div><label>Niños/as (coma)</label><input id="apAlumnos" placeholder="Sofía, Mateo" /></div>
       </div>
       <div style="margin-top:12px; display:flex; gap:10px; align-items:center">
@@ -215,13 +216,13 @@
       $('apMsg').style.color = 'var(--bad)'; $('apMsg').textContent = '';
       const r = await api('/api/pagos/admin/apoderado', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre: $('apNombre').value, email: $('apEmail').value, telefono: $('apTel').value, alumnos }),
+        body: JSON.stringify({ nombre: $('apNombre').value, email: $('apEmail').value, telefono: $('apTel').value, rut: $('apRut').value, alumnos }),
       });
       const data = await r.json().catch(() => null);
       if (!r.ok) { $('apMsg').textContent = (data && data.error) || 'Error.'; return; }
       $('apMsg').style.color = 'var(--ok)';
       $('apMsg').textContent = `Guardado (${data.alumnos} niño/s). Genera el mes para crear su cobro.`;
-      ['apNombre', 'apEmail', 'apTel', 'apAlumnos'].forEach((id) => ($(id).value = ''));
+      ['apNombre', 'apEmail', 'apTel', 'apRut', 'apAlumnos'].forEach((id) => ($(id).value = ''));
     }
 
     $('enter').addEventListener('click', enter);

@@ -15,10 +15,15 @@ CREATE TABLE IF NOT EXISTS apoderados (
   nombre     TEXT NOT NULL,
   email      TEXT NOT NULL,
   telefono   TEXT,                        -- formato 569XXXXXXXX (para wa.me)
+  rut        TEXT,                        -- normalizado sin puntos ni guion (ej. 12345678K); para el portal por RUT
   activo     INTEGER NOT NULL DEFAULT 1,
   created_at TEXT,
   updated_at TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_apoderados_rut ON apoderados(rut);
+
+-- Para bases ya creadas sin la columna rut (ignora el error si ya existe):
+--   ALTER TABLE apoderados ADD COLUMN rut TEXT;
 
 -- Qué se cobra: cada cupo de niño/a, ligado a su apoderado.
 CREATE TABLE IF NOT EXISTS alumnos (

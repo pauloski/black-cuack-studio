@@ -8,7 +8,7 @@
 
 import { json } from '../../../_lib/flow.js';
 import { requireAdmin } from '../../../_lib/admin-auth.js';
-import { upsertApoderado } from '../../../_lib/pagos.js';
+import { upsertApoderado, isValidRut } from '../../../_lib/pagos.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -36,11 +36,16 @@ export async function onRequest({ request, env }) {
     .filter((a) => a.nombre);
   if (!alumnos.length) return json({ error: 'Agrega al menos un alumno/a.' }, 400);
 
+  // RUT opcional, pero si viene debe ser válido (necesario para el portal por RUT).
+  const rut = body?.rut ? String(body.rut).trim() : '';
+  if (rut && !isValidRut(rut)) return json({ error: 'RUT inválido. Revisa el dígito verificador.' }, 400);
+
   try {
     const r = await upsertApoderado(env.ORDERS_DB, {
       nombre,
       email,
       telefono: body?.telefono ? String(body.telefono).replace(/[^\d]/g, '') : null,
+      rut: rut || null,
       activo: body?.activo === false ? 0 : 1,
       alumnos,
     });

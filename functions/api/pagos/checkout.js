@@ -51,7 +51,7 @@ export async function onRequest({ request, env }) {
     urlReturn: origin + '/api/pagos/return',
     /* `optional` viaja a Flow y vuelve en getStatus: lo usamos para reconciliar
        el cobro aunque el UPDATE del token falle. No lleva datos sensibles. */
-    optional: JSON.stringify({ cobro: cobroId, apoderado: cobro.apoderado_nombre, alumnos: cobro.alumnos }),
+    optional: JSON.stringify({ cobros: [cobroId], apoderado: cobro.apoderado_nombre, alumnos: cobro.alumnos }),
   };
 
   let created;

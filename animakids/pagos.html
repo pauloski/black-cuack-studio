@@ -7,123 +7,255 @@
   <title>Pago mensualidad · Taller Animakids</title>
   <style>
     :root {
-      --bg: #0f1117; --card: #171a23; --line: #272b38;
-      --fg: #f3f4f6; --muted: #9aa3b2;
-      --brand: #ffcc3f; --brand-ink: #2a2300;
-      --ok: #34d399; --bad: #f87171; --warn: #fbbf24;
+      --bg: #eef2f9; --bg2: #e4e9f3;
+      --card: #ffffff; --line: #e6e8ef; --line2: #eef0f6;
+      --fg: #1e2430; --muted: #6b7280; --muted2: #9aa1ad;
+      --brand: #f5b301; --brand-ink: #3a2e00;
+      --accent: #2563eb;
+      --ok: #16a34a; --ok-bg: #e9f7ef; --bad: #dc2626; --bad-bg: #fdecec; --warn: #b45309; --warn-bg: #fff6e6;
+      --shadow: 0 8px 30px rgba(26,34,54,.10);
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; min-height: 100dvh; background: var(--bg); color: var(--fg);
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      display: grid; place-items: center; padding: 24px 16px;
+      margin: 0; min-height: 100dvh; color: var(--fg);
+      background: radial-gradient(1200px 500px at 50% -10%, var(--bg) 0%, var(--bg2) 100%);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: grid; place-items: start center; padding: 32px 16px 56px;
     }
     .card {
-      width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line);
-      border-radius: 18px; padding: 28px 24px; box-shadow: 0 10px 40px rgba(0,0,0,.35);
+      width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--line);
+      border-radius: 20px; padding: 28px 26px; box-shadow: var(--shadow);
     }
-    .brand { font-weight: 800; letter-spacing: .3px; font-size: 15px; color: var(--brand); margin: 0 0 4px; }
-    h1 { font-size: 22px; margin: 2px 0 2px; }
+    .head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--brand); display: grid; place-items: center; font-size: 19px; }
+    .brand { font-weight: 800; font-size: 14px; letter-spacing: .2px; }
+    .brand small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: .3px; }
+    h1 { font-size: 21px; margin: 2px 0 4px; }
     .muted { color: var(--muted); }
-    .rows { margin: 20px 0; border-top: 1px solid var(--line); }
-    .row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-    .row .k { color: var(--muted); }
-    .row .v { text-align: right; font-weight: 600; }
-    .total { font-size: 28px; font-weight: 800; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+    input[type=text] {
+      width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 12px;
+      font-size: 17px; color: var(--fg); background: #fbfcfe; outline: none;
+    }
+    input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
     button {
       width: 100%; border: 0; border-radius: 12px; padding: 15px 18px; font-size: 16px; font-weight: 800;
-      background: var(--brand); color: var(--brand-ink); cursor: pointer; margin-top: 6px;
+      background: var(--brand); color: var(--brand-ink); cursor: pointer; transition: filter .15s;
     }
-    button:disabled { opacity: .6; cursor: default; }
-    .banner { border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-weight: 600; font-size: 14px; }
-    .banner.ok { background: rgba(52,211,153,.14); color: var(--ok); }
-    .banner.bad { background: rgba(248,113,113,.14); color: var(--bad); }
-    .banner.warn { background: rgba(251,191,36,.14); color: var(--warn); }
-    .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
-    .pill.ok { background: rgba(52,211,153,.16); color: var(--ok); }
-    .pill.pend { background: rgba(251,191,36,.16); color: var(--warn); }
-    .foot { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; }
+    button:hover { filter: brightness(.97); }
+    button:disabled { opacity: .55; cursor: default; }
+    button.ghost { background: #fff; border: 1.5px solid var(--line); color: var(--fg); font-weight: 700; }
+    .rows { margin: 18px 0; }
+    .row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line2); }
+    .row:last-child { border-bottom: 0; }
+    .row .k { color: var(--muted); }
+    .row .v { text-align: right; font-weight: 700; }
+    .total { font-size: 26px; font-weight: 800; }
+    .item {
+      display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 1.5px solid var(--line);
+      border-radius: 13px; margin-bottom: 10px; cursor: pointer; background: #fff;
+    }
+    .item.sel { border-color: var(--accent); background: #f5f8ff; }
+    .item input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; }
+    .item .info { flex: 1; min-width: 0; }
+    .item .mes { font-weight: 700; }
+    .item .sub { font-size: 13px; color: var(--muted); }
+    .item .mnt { font-weight: 800; white-space: nowrap; }
+    .selbar { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 12px; font-weight: 700; }
+    .banner { border-radius: 13px; padding: 13px 15px; margin-bottom: 18px; font-weight: 700; font-size: 14px; display: flex; gap: 9px; align-items: center; }
+    .banner.ok { background: var(--ok-bg); color: var(--ok); }
+    .banner.bad { background: var(--bad-bg); color: var(--bad); }
+    .banner.warn { background: var(--warn-bg); color: var(--warn); }
+    .pill { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+    .pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .pill.pend { background: var(--warn-bg); color: var(--warn); }
+    .big-ok { text-align: center; padding: 8px 0 4px; }
+    .big-ok .circle { width: 68px; height: 68px; border-radius: 50%; background: var(--ok-bg); color: var(--ok); display: grid; place-items: center; margin: 4px auto 14px; }
+    .secure { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 16px; color: var(--muted2); font-size: 12.5px; }
+    details { margin-top: 16px; }
+    summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 14px; }
+    .hist { padding: 9px 0; border-bottom: 1px solid var(--line2); display: flex; justify-content: space-between; font-size: 14px; }
+    .err { color: var(--bad); font-size: 13.5px; margin: 8px 0 0; min-height: 18px; }
     .center { text-align: center; }
-    a { color: var(--brand); }
+    a { color: var(--accent); }
+    .sp { margin-top: 12px; }
   </style>
 </head>
 <body>
-  <main class="card" id="app">
-    <p class="muted center">Cargando…</p>
-  </main>
+  <main class="card" id="app"><p class="muted center">Cargando…</p></main>
 
   <script>
     const qs = new URLSearchParams(location.search);
     const c = qs.get('c') || '';
     const status = qs.get('status') || '';
+    const amt = qs.get('amt') || '';
     const app = document.getElementById('app');
+
     const CLP = (n) => '$' + Number(n || 0).toLocaleString('es-CL');
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const lockSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    const head = `<div class="head"><div class="logo">🦆</div><div class="brand">Taller Animakids<small>Pago de mensualidad</small></div></div>`;
+    const secure = `<div class="secure">${lockSvg} Pago seguro con Webpay / tarjetas vía Flow</div>`;
 
-    function banner() {
-      if (!status) return '';
-      const map = {
-        paid: ['ok', '¡Pago recibido! Gracias 🎉'],
-        rejected: ['bad', 'El pago fue rechazado. Puedes intentar de nuevo.'],
-        canceled: ['bad', 'El pago fue anulado. Puedes intentar de nuevo.'],
-        pending: ['warn', 'Tu pago está pendiente de confirmación.'],
+    /* ---------- Modo 1: confirmación tras volver de Flow ---------- */
+    function renderConfirm() {
+      if (status === 'paid') {
+        app.innerHTML = `${head}
+          <div class="big-ok">
+            <div class="circle"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>
+            <h1>¡Pago recibido!</h1>
+            ${amt ? `<p class="total" style="margin:6px 0">${CLP(amt)}</p>` : ''}
+            <p class="muted">Gracias. Flow te envió el comprobante a tu correo.</p>
+          </div>
+          <a href="/animakids/pagos"><button class="ghost sp">Ver mis mensualidades</button></a>`;
+        return;
+      }
+      const m = {
+        rejected: ['bad', 'El pago fue rechazado.'],
+        canceled: ['bad', 'El pago fue anulado.'],
+        pending: ['warn', 'Tu pago quedó pendiente de confirmación.'],
         unknown: ['warn', 'No pudimos confirmar el estado del pago.'],
-      };
-      const [cls, txt] = map[status] || map.unknown;
-      return `<div class="banner ${cls}">${txt}</div>`;
+      }[status] || ['warn', 'No pudimos confirmar el estado del pago.'];
+      app.innerHTML = `${head}<div class="banner ${m[0]}">${m[1]}</div>
+        <p class="muted">Puedes intentarlo nuevamente.</p>
+        <a href="/animakids/pagos"><button class="sp">Volver a intentar</button></a>`;
     }
 
-    async function pagar(btn) {
+    /* ---------- Modo 2: link personal (?c=token) ---------- */
+    async function pagarPersonal(btn) {
       btn.disabled = true; btn.textContent = 'Redirigiendo…';
       try {
-        const r = await fetch('/api/pagos/checkout', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c }),
-        });
-        const data = await r.json().catch(() => null);
-        if (r.ok && data && data.redirect) { location.href = data.redirect; return; }
-        alert((data && data.error) || 'No pudimos iniciar el pago. Intenta nuevamente.');
-      } catch {
-        alert('Problema de conexión. Intenta nuevamente.');
-      }
-      btn.disabled = false; btn.textContent = 'Pagar con Flow';
+        const r = await fetch('/api/pagos/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c }) });
+        const d = await r.json().catch(() => null);
+        if (r.ok && d && d.redirect) { location.href = d.redirect; return; }
+        alert((d && d.error) || 'No pudimos iniciar el pago.');
+      } catch { alert('Problema de conexión.'); }
+      btn.disabled = false; btn.textContent = 'Pagar ahora';
     }
-
-    function render(info) {
+    function renderPersonal(info) {
       const pagado = info.estado === 'paid';
-      app.innerHTML = `
-        ${banner()}
-        <p class="brand">TALLER ANIMAKIDS</p>
+      app.innerHTML = `${head}
         <h1>Mensualidad ${esc(info.periodoLabel)}</h1>
         <p class="muted">Hola ${esc(info.apoderado)} 👋</p>
         <div class="rows">
           <div class="row"><span class="k">${info.nAlumnos > 1 ? 'Niños/as' : 'Niño/a'}</span><span class="v">${esc(info.alumnos || '—')}</span></div>
-          <div class="row"><span class="k">Cupos</span><span class="v">${info.nAlumnos}</span></div>
           <div class="row"><span class="k">Estado</span><span class="v">${pagado ? '<span class="pill ok">Pagada</span>' : '<span class="pill pend">Pendiente</span>'}</span></div>
           <div class="row"><span class="k">Total a pagar</span><span class="v total">${CLP(info.monto)}</span></div>
         </div>
         ${pagado
-          ? `<p class="center muted">Esta mensualidad ya está pagada${info.paidAt ? ' (' + new Date(info.paidAt).toLocaleDateString('es-CL') + ')' : ''}. ¡Gracias!</p>`
-          : `<button id="pay">Pagar con Flow</button><p class="foot">Pago seguro con Webpay / tarjetas vía Flow.</p>`}
-      `;
+          ? `<div class="banner ok">✓ Esta mensualidad ya está pagada${info.paidAt ? ' (' + new Date(info.paidAt).toLocaleDateString('es-CL') + ')' : ''}.</div>`
+          : `<button id="pay">Pagar ahora</button>${secure}`}`;
       const b = document.getElementById('pay');
-      if (b) b.addEventListener('click', () => pagar(b));
+      if (b) b.addEventListener('click', () => pagarPersonal(b));
     }
-
-    async function load() {
-      if (!c) {
-        app.innerHTML = `${banner()}<p class="brand">TALLER ANIMAKIDS</p><h1>Link de pago</h1><p class="muted">Abre el enlace personal que te enviamos por WhatsApp o correo para pagar tu mensualidad.</p>`;
-        return;
-      }
+    async function loadPersonal() {
       try {
         const r = await fetch('/api/pagos/info?c=' + encodeURIComponent(c));
-        const data = await r.json().catch(() => null);
-        if (r.ok && data && data.ok) { render(data); return; }
-        app.innerHTML = `${banner()}<p class="brand">TALLER ANIMAKIDS</p><h1>Link no válido</h1><p class="muted">${esc((data && data.error) || 'No pudimos cargar el cobro.')} Escríbenos y lo resolvemos.</p>`;
-      } catch {
-        app.innerHTML = `<h1>Sin conexión</h1><p class="muted">Revisa tu internet e intenta de nuevo.</p>`;
-      }
+        const d = await r.json().catch(() => null);
+        if (r.ok && d && d.ok) return renderPersonal(d);
+        app.innerHTML = `${head}<h1>Link no válido</h1><p class="muted">${esc((d && d.error) || 'No pudimos cargar el cobro.')} Escríbenos y lo resolvemos.</p>`;
+      } catch { app.innerHTML = `${head}<h1>Sin conexión</h1><p class="muted">Revisa tu internet e intenta de nuevo.</p>`; }
     }
-    load();
+
+    /* ---------- Modo 3: portal por RUT (por defecto) ---------- */
+    let RUT = '';
+    function renderPortal(msg) {
+      app.innerHTML = `${head}
+        <h1>Paga tu mensualidad</h1>
+        <p class="muted">Ingresa tu RUT para ver tus cuotas.</p>
+        <div class="sp"></div>
+        <label>RUT del apoderado</label>
+        <input type="text" id="rut" inputmode="text" placeholder="12.345.678-9" autocomplete="off" />
+        <p class="err" id="rerr">${msg || ''}</p>
+        <button id="ver">Ver mis cuotas</button>
+        ${secure}`;
+      const inp = document.getElementById('rut');
+      inp.value = RUT; inp.focus();
+      document.getElementById('ver').addEventListener('click', () => buscar(inp.value));
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') buscar(inp.value); });
+    }
+
+    async function buscar(rut) {
+      RUT = rut.trim();
+      if (!RUT) return;
+      const err = document.getElementById('rerr'); if (err) err.textContent = '';
+      const btn = document.getElementById('ver'); if (btn) { btn.disabled = true; btn.textContent = 'Buscando…'; }
+      try {
+        const r = await fetch('/api/pagos/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rut: RUT }) });
+        const d = await r.json().catch(() => null);
+        if (!r.ok) { renderPortal((d && d.error) || 'No pudimos buscar.'); return; }
+        if (!d.encontrado) { renderPortal('No encontramos cuotas con ese RUT. Revisa el número o escríbenos por WhatsApp.'); return; }
+        renderResultado(d);
+      } catch { renderPortal('Problema de conexión. Intenta de nuevo.'); }
+    }
+
+    function renderResultado(d) {
+      const pend = d.pendientes || [];
+      const histHtml = (d.pagados || []).length
+        ? `<details><summary>Pagos anteriores (${d.pagados.length})</summary>${d.pagados.map((p) =>
+            `<div class="hist"><span>${esc(p.periodoLabel)}</span><span class="muted">${CLP(p.monto)} · ${p.paidAt ? new Date(p.paidAt).toLocaleDateString('es-CL') : ''}</span></div>`).join('')}</details>`
+        : '';
+
+      if (!pend.length) {
+        app.innerHTML = `${head}
+          <div class="banner ok">✓ ¡Estás al día! No tienes mensualidades pendientes.</div>
+          <p class="muted">Hola ${esc(d.apoderado)} (${esc(d.rut)}).</p>
+          ${histHtml}
+          <a href="/animakids/pagos"><button class="ghost sp">Consultar otro RUT</button></a>`;
+        return;
+      }
+
+      app.innerHTML = `${head}
+        <h1>Hola ${esc(d.apoderado)} 👋</h1>
+        <p class="muted">${esc(d.rut)} · ${pend.length} mensualidad${pend.length > 1 ? 'es' : ''} pendiente${pend.length > 1 ? 's' : ''}. Marca cuáles quieres pagar.</p>
+        <div class="sp"></div>
+        <div id="lista">${pend.map((p) => `
+          <label class="item sel">
+            <input type="checkbox" value="${esc(p.id)}" data-monto="${p.monto}" checked />
+            <span class="info"><span class="mes">${esc(p.periodoLabel)}</span><span class="sub">${esc(p.alumnos || '')}${p.nAlumnos > 1 ? ' · ' + p.nAlumnos + ' cupos' : ''}</span></span>
+            <span class="mnt">${CLP(p.monto)}</span>
+          </label>`).join('')}</div>
+        <div class="selbar"><span>Total seleccionado</span><span class="total" id="tot">${CLP(0)}</span></div>
+        <button id="pay">Pagar seleccionadas</button>
+        <p class="err" id="perr"></p>
+        ${histHtml}
+        ${secure}`;
+
+      const lista = document.getElementById('lista');
+      const recalc = () => {
+        let t = 0; let n = 0;
+        lista.querySelectorAll('input[type=checkbox]').forEach((ch) => {
+          ch.closest('.item').classList.toggle('sel', ch.checked);
+          if (ch.checked) { t += Number(ch.dataset.monto); n++; }
+        });
+        document.getElementById('tot').textContent = CLP(t);
+        const b = document.getElementById('pay');
+        b.disabled = n === 0;
+        b.textContent = n === 0 ? 'Selecciona al menos una' : (n > 1 ? `Pagar ${n} mensualidades` : 'Pagar mensualidad');
+      };
+      lista.addEventListener('change', recalc);
+      recalc();
+      document.getElementById('pay').addEventListener('click', pagarMulti);
+    }
+
+    async function pagarMulti() {
+      const ids = Array.from(document.querySelectorAll('#lista input:checked')).map((ch) => ch.value);
+      if (!ids.length) return;
+      const b = document.getElementById('pay'); const err = document.getElementById('perr');
+      err.textContent = ''; b.disabled = true; b.textContent = 'Redirigiendo…';
+      try {
+        const r = await fetch('/api/pagos/checkout-multi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rut: RUT, ids }) });
+        const d = await r.json().catch(() => null);
+        if (r.ok && d && d.redirect) { location.href = d.redirect; return; }
+        err.textContent = (d && d.error) || 'No pudimos iniciar el pago.';
+      } catch { err.textContent = 'Problema de conexión.'; }
+      b.disabled = false; b.textContent = 'Pagar seleccionadas';
+    }
+
+    /* ---------- Router ---------- */
+    if (status) renderConfirm();
+    else if (c) loadPersonal();
+    else renderPortal();
   </script>
 </body>
 </html>

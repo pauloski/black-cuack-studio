@@ -11,6 +11,41 @@
 
 const enc = new TextEncoder();
 
+/* --- RUT (módulo 11) -------------------------------------------------------
+   Copiado de _lib/shipping.js a propósito: importarlo desde allí arrastra
+   comunas.js (dataset grande) al bundle de cada endpoint de pagos, que no lo
+   necesita. Son funciones puras y estables; mantener en sincronía ambas copias. */
+export function cleanRut(rut) {
+  return String(rut || '').toUpperCase().replace(/[^0-9K]/g, '');
+}
+function rutCheckDigit(body) {
+  let sum = 0;
+  let mul = 2;
+  for (let i = body.length - 1; i >= 0; i--) {
+    sum += Number(body[i]) * mul;
+    mul = mul === 7 ? 2 : mul + 1;
+  }
+  const rest = 11 - (sum % 11);
+  if (rest === 11) return '0';
+  if (rest === 10) return 'K';
+  return String(rest);
+}
+export function isValidRut(rut) {
+  const clean = cleanRut(rut);
+  if (clean.length < 8 || clean.length > 9) return false;
+  const body = clean.slice(0, -1);
+  const dv = clean.slice(-1);
+  if (!/^\d+$/.test(body)) return false;
+  return rutCheckDigit(body) === dv;
+}
+export function formatRut(rut) {
+  const clean = cleanRut(rut);
+  if (clean.length < 2) return clean;
+  const body = clean.slice(0, -1);
+  const dv = clean.slice(-1);
+  return body.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + dv;
+}
+
 /* --- Crypto mínimo, autocontenido (mismo esquema que _lib/familias.js) --- */
 function b64urlEncode(str) {
   return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -113,17 +148,18 @@ export async function upsertApoderado(db, ap) {
   const now = new Date().toISOString();
   const id = apoderadoId(ap.email);
   const stmts = [];
+  const rut = ap.rut ? cleanRut(ap.rut) : null;
   stmts.push(
     db
       .prepare(
-        `INSERT INTO apoderados (id, nombre, email, telefono, activo, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO apoderados (id, nombre, email, telefono, rut, activo, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            nombre = excluded.nombre, email = excluded.email,
-           telefono = excluded.telefono, activo = excluded.activo,
+           telefono = excluded.telefono, rut = excluded.rut, activo = excluded.activo,
            updated_at = excluded.updated_at`
       )
-      .bind(id, ap.nombre, String(ap.email).toLowerCase(), ap.telefono || null, ap.activo === 0 ? 0 : 1, now, now)
+      .bind(id, ap.nombre, String(ap.email).toLowerCase(), ap.telefono || null, rut, ap.activo === 0 ? 0 : 1, now, now)
   );
   // Reemplazar el set de alumnos de ESTE apoderado (fuente de verdad = la Sheet).
   stmts.push(db.prepare('DELETE FROM alumnos WHERE apoderado_id = ?').bind(id));
@@ -171,4 +207,32 @@ export async function generatePeriodo(db, periodo, montoUnit) {
   }
   if (stmts.length) await db.batch(stmts);
   return { candidatos: (results || []).length };
+}
+
+/* --- Portal por RUT -------------------------------------------------------- */
+/* Busca al apoderado por RUT (normalizado) y devuelve TODOS sus cobros (para
+   mostrar pendientes y el historial). null si no existe / inactivo. */
+export async function lookupByRut(db, rut) {
+  const r = cleanRut(rut);
+  if (!r) return null;
+  const ap = await db.prepare('SELECT * FROM apoderados WHERE rut = ? AND activo = 1').bind(r).first();
+  if (!ap) return null;
+  const { results } = await db
+    .prepare('SELECT id, periodo, n_alumnos, alumnos, monto, estado, paid_at FROM cobros WHERE apoderado_id = ? ORDER BY periodo DESC')
+    .bind(ap.id)
+    .all();
+  return { apoderado: ap, cobros: results || [] };
+}
+
+/* Devuelve los cobros PENDIENTES de un apoderado entre los ids pedidos (valida
+   pertenencia y que no estén pagados). Base del pago múltiple por RUT. */
+export async function pendingCobrosByIds(db, apoderadoId, ids) {
+  const list = (Array.isArray(ids) ? ids : []).filter(Boolean);
+  if (!list.length) return [];
+  const marks = list.map(() => '?').join(',');
+  const { results } = await db
+    .prepare(`SELECT * FROM cobros WHERE apoderado_id = ? AND estado != 'paid' AND id IN (${marks})`)
+    .bind(apoderadoId, ...list)
+    .all();
+  return results || [];
 }
