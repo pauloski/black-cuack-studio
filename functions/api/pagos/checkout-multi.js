@@ -37,7 +37,7 @@ export async function onRequest({ request, env }) {
 
   const params = {
     commerceOrder,
-    subject: ('Mensualidades ' + periodos.map(periodLabel).join(', ') + ' · Taller Animakids').slice(0, 255),
+    subject: ('Mensualidades ' + periodos.map(periodLabel).join(', ') + ' · ' + (cobros[0].taller_nombre || 'Taller')).slice(0, 255),
     currency: 'CLP',
     amount,
     email: cobros[0].apoderado_email,

@@ -39,8 +39,8 @@ export async function onRequest({ request, env }) {
   const tallerId = 'taller-2027-demo';
   const now = new Date().toISOString();
   if (!(await getTaller(db, tallerId))) {
-    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, activo, created_at) VALUES (?,?,?,?,?,1,?)')
-      .bind(tallerId, 'Taller 2027 (demo)', '2027-03', '2027-12', 35000, now).run();
+    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, activo, created_at) VALUES (?,?,?,?,?,?,1,?)')
+      .bind(tallerId, 'Taller 2027 (demo)', '2027-03', '2027-12', 35000, 5, now).run();
   }
 
   for (const [nombre, user, tel, body, hijos] of NOMBRES) {

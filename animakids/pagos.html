@@ -94,13 +94,13 @@
     const CLP = (n) => '$' + Number(n || 0).toLocaleString('es-CL');
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const lockSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-    const head = `<div class="head"><div class="logo">🦆</div><div class="brand">Taller Animakids<small>Pago de mensualidad</small></div></div>`;
+    const head = (brand) => `<div class="head"><div class="logo">🦆</div><div class="brand">${esc(brand || 'Pago de mensualidad')}<small>Pago en línea</small></div></div>`;
     const secure = `<div class="secure">${lockSvg} Pago seguro con Webpay / tarjetas vía Flow</div>`;
 
     /* ---------- Modo 1: confirmación tras volver de Flow ---------- */
     function renderConfirm() {
       if (status === 'paid') {
-        app.innerHTML = `${head}
+        app.innerHTML = `${head()}
           <div class="big-ok">
             <div class="circle"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>
             <h1>¡Pago recibido!</h1>
@@ -116,7 +116,7 @@
         pending: ['warn', 'Tu pago quedó pendiente de confirmación.'],
         unknown: ['warn', 'No pudimos confirmar el estado del pago.'],
       }[status] || ['warn', 'No pudimos confirmar el estado del pago.'];
-      app.innerHTML = `${head}<div class="banner ${m[0]}">${m[1]}</div>
+      app.innerHTML = `${head()}<div class="banner ${m[0]}">${m[1]}</div>
         <p class="muted">Puedes intentarlo nuevamente.</p>
         <a href="/animakids/pagos"><button class="sp">Volver a intentar</button></a>`;
     }
@@ -134,11 +134,17 @@
     }
     function renderPersonal(info) {
       const pagado = info.estado === 'paid';
-      app.innerHTML = `${head}
+      const venceTxt = info.vencimiento ? new Date(info.vencimiento + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'long' }) : '';
+      const alertaBanner = (!pagado && info.alerta && info.alerta.nivel)
+        ? `<div class="banner ${info.alerta.nivel === 3 ? 'bad' : 'warn'}">${info.alerta.nivel === 3 ? '⏰ Pago fuera de plazo' : '⏳ ' + esc(info.alerta.label)}${venceTxt ? ' · vencía el ' + venceTxt : ''}</div>`
+        : '';
+      app.innerHTML = `${head(info.taller)}
+        ${alertaBanner}
         <h1>Mensualidad ${esc(info.periodoLabel)}</h1>
         <p class="muted">Hola ${esc(info.apoderado)} 👋</p>
         <div class="rows">
           <div class="row"><span class="k">${info.nAlumnos > 1 ? 'Niños/as' : 'Niño/a'}</span><span class="v">${esc(info.alumnos || '—')}</span></div>
+          ${venceTxt && !pagado ? `<div class="row"><span class="k">Vence</span><span class="v">${venceTxt}</span></div>` : ''}
           <div class="row"><span class="k">Estado</span><span class="v">${pagado ? '<span class="pill ok">Pagada</span>' : '<span class="pill pend">Pendiente</span>'}</span></div>
           <div class="row"><span class="k">Total a pagar</span><span class="v total">${CLP(info.monto)}</span></div>
         </div>
@@ -153,14 +159,14 @@
         const r = await fetch('/api/pagos/info?c=' + encodeURIComponent(c));
         const d = await r.json().catch(() => null);
         if (r.ok && d && d.ok) return renderPersonal(d);
-        app.innerHTML = `${head}<h1>Link no válido</h1><p class="muted">${esc((d && d.error) || 'No pudimos cargar el cobro.')} Escríbenos y lo resolvemos.</p>`;
-      } catch { app.innerHTML = `${head}<h1>Sin conexión</h1><p class="muted">Revisa tu internet e intenta de nuevo.</p>`; }
+        app.innerHTML = `${head()}<h1>Link no válido</h1><p class="muted">${esc((d && d.error) || 'No pudimos cargar el cobro.')} Escríbenos y lo resolvemos.</p>`;
+      } catch { app.innerHTML = `${head()}<h1>Sin conexión</h1><p class="muted">Revisa tu internet e intenta de nuevo.</p>`; }
     }
 
     /* ---------- Modo 3: portal por RUT (por defecto) ---------- */
     let RUT = '';
     function renderPortal(msg) {
-      app.innerHTML = `${head}
+      app.innerHTML = `${head()}
         <h1>Paga tu mensualidad</h1>
         <p class="muted">Ingresa tu RUT para ver tus cuotas.</p>
         <div class="sp"></div>
@@ -197,7 +203,7 @@
         : '';
 
       if (!pend.length) {
-        app.innerHTML = `${head}
+        app.innerHTML = `${head()}
           <div class="banner ok">✓ ¡Estás al día! No tienes mensualidades pendientes.</div>
           <p class="muted">Hola ${esc(d.apoderado)} (${esc(d.rut)}).</p>
           ${histHtml}
@@ -205,7 +211,7 @@
         return;
       }
 
-      app.innerHTML = `${head}
+      app.innerHTML = `${head()}
         <h1>Hola ${esc(d.apoderado)} 👋</h1>
         <p class="muted">${esc(d.rut)} · ${pend.length} mensualidad${pend.length > 1 ? 'es' : ''} pendiente${pend.length > 1 ? 's' : ''}. Marca cuáles quieres pagar.</p>
         <div class="sp"></div>

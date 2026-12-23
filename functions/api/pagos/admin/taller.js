@@ -67,8 +67,9 @@ export async function onRequest({ request, env }) {
     if (!(monto >= 350)) return json({ error: 'El monto debe ser ≥ 350.' }, 400);
 
     const newId = await freshId(db, nombre);
-    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, activo, created_at) VALUES (?,?,?,?,?,1,?)')
-      .bind(newId, nombre, mesI, mesF, monto, now).run();
+    const diaV = clampDia(body?.dia_vencimiento ?? src.dia_vencimiento);
+    await db.prepare('INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, activo, created_at) VALUES (?,?,?,?,?,?,1,?)')
+      .bind(newId, nombre, mesI, mesF, monto, diaV, now).run();
 
     // Copiar apoderados + alumnos del origen (sin cobros).
     const aps = (await db.prepare('SELECT * FROM apoderados WHERE taller_id = ?').bind(srcId).all()).results || [];
@@ -87,15 +88,22 @@ export async function onRequest({ request, env }) {
   // save (crear o actualizar)
   const monto = Math.round(Number(body?.monto));
   if (!(monto >= 350)) return json({ error: 'El monto (mensualidad) debe ser ≥ 350.' }, 400);
+  const diaV = clampDia(body?.dia_vencimiento);
   const id = String(body?.id || '').trim() || (await freshId(db, nombre));
   const activo = body?.activo === false ? 0 : 1;
   await db.prepare(
-    `INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, activo, created_at)
-     VALUES (?,?,?,?,?,?,?)
+    `INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, activo, created_at)
+     VALUES (?,?,?,?,?,?,?,?)
      ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, mes_inicio=excluded.mes_inicio,
-       mes_fin=excluded.mes_fin, monto=excluded.monto, activo=excluded.activo`
-  ).bind(id, nombre, mesI, mesF, monto, activo, now).run();
+       mes_fin=excluded.mes_fin, monto=excluded.monto, dia_vencimiento=excluded.dia_vencimiento, activo=excluded.activo`
+  ).bind(id, nombre, mesI, mesF, monto, diaV, activo, now).run();
   return json({ ok: true, id });
+}
+
+// Día de vencimiento válido (1–28 para que exista en todos los meses).
+function clampDia(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(Math.max(n, 1), 28) : 5;
 }
 
 // Genera un id de taller único a partir del nombre.

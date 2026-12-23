@@ -1,12 +1,14 @@
 /* GET /api/pagos/admin/dashboard[?taller=<id>][&periodo=YYYY-MM]
    Header  x-admin-secret: <secreto>
 
-   Resumen de un taller: KPIs (pagado / pendiente), resumen por mes, y las filas de
-   cobros del mes elegido con el link personal firmado (para wa.me / copiar). */
+   Devuelve:
+   - global: resumen de TODOS los talleres (para las cards del Resumen)
+   - taller seleccionado + sus KPIs, resumen por mes y filas del mes (con alerta de
+     vencimiento en 3 niveles y link personal firmado). */
 
 import { json } from '../../../_lib/flow.js';
 import { requireAdmin } from '../../../_lib/admin-auth.js';
-import { signLink, periodLabel, listTalleres } from '../../../_lib/pagos.js';
+import { signLink, periodLabel, listTalleres, currentPeriodo, pagoAlerta, vencimientoISO } from '../../../_lib/pagos.js';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'GET') return json({ error: 'Método no permitido.' }, 405);
@@ -18,11 +20,32 @@ export async function onRequest({ request, env }) {
   const db = env.ORDERS_DB;
   const origin = new URL(request.url).origin;
   const url = new URL(request.url);
+  const ym = currentPeriodo();
+
+  // ---- Resumen global (todas las cards) ----
+  const [tCount, aCount, gKpi, mesKpi] = await Promise.all([
+    db.prepare('SELECT COUNT(*) AS n, SUM(CASE WHEN activo = 1 THEN 1 ELSE 0 END) AS activos FROM talleres').first(),
+    db.prepare('SELECT COUNT(*) AS alumnos FROM alumnos WHERE activo = 1').first(),
+    db.prepare(`SELECT COALESCE(SUM(CASE WHEN estado='paid' THEN monto ELSE 0 END),0) AS acumulado,
+                       COALESCE(SUM(CASE WHEN estado IN ('pending','overdue') THEN monto ELSE 0 END),0) AS pendiente
+                FROM cobros`).first(),
+    db.prepare("SELECT COALESCE(SUM(monto),0) AS recaudado FROM cobros WHERE estado='paid' AND substr(paid_at,1,7)=?").bind(ym).first(),
+  ]);
+  const global = {
+    talleres: tCount?.n || 0,
+    talleresActivos: tCount?.activos || 0,
+    tallereistas: aCount?.alumnos || 0,
+    acumulado: gKpi?.acumulado || 0,
+    pendiente: gKpi?.pendiente || 0,
+    recaudadoMes: mesKpi?.recaudado || 0,
+    mesLabel: periodLabel(ym),
+  };
 
   const talleres = await listTalleres(db);
-  if (!talleres.length) return json({ ok: true, talleres: [], taller: null });
+  if (!talleres.length) return json({ ok: true, global, talleres: [], taller: null });
 
   const taller = talleres.find((t) => t.id === url.searchParams.get('taller')) || talleres[0];
+  const diaVenc = taller.dia_vencimiento;
 
   const kpi = await db
     .prepare(
@@ -36,8 +59,7 @@ export async function onRequest({ request, env }) {
 
   const porPeriodo = await db
     .prepare(
-      `SELECT periodo,
-         COUNT(*) AS n,
+      `SELECT periodo, COUNT(*) AS n,
          SUM(CASE WHEN estado = 'paid' THEN 1 ELSE 0 END) AS pagados,
          COALESCE(SUM(CASE WHEN estado IN ('pending','overdue') THEN monto ELSE 0 END), 0) AS pendiente
        FROM cobros WHERE taller_id = ? GROUP BY periodo ORDER BY periodo DESC`
@@ -64,6 +86,8 @@ export async function onRequest({ request, env }) {
     rows = await Promise.all(
       (res.results || []).map(async (r) => ({
         ...r,
+        alerta: pagoAlerta(r.periodo, diaVenc, r.estado),
+        vencimiento: vencimientoISO(r.periodo, diaVenc),
         payLink: origin + '/animakids/pagos?c=' + encodeURIComponent(await signLink(env.PAGOS_LINK_SECRET, r.id)),
       }))
     );
@@ -71,6 +95,7 @@ export async function onRequest({ request, env }) {
 
   return json({
     ok: true,
+    global,
     talleres: talleres.map((t) => ({ id: t.id, nombre: t.nombre })),
     taller,
     kpis: { acumulado: kpi?.acumulado || 0, pendiente: kpi?.pendiente || 0, n: kpi?.n || 0 },

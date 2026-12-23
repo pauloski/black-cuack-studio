@@ -3,7 +3,7 @@
    link firmado (HMAC): sin firma válida no se revela nada. No requiere admin. */
 
 import { json } from '../../_lib/flow.js';
-import { verifyLink, getCobroJoin, periodLabel } from '../../_lib/pagos.js';
+import { verifyLink, getCobroJoin, periodLabel, pagoAlerta, vencimientoISO } from '../../_lib/pagos.js';
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'GET') return json({ error: 'Método no permitido.' }, 405);
@@ -20,6 +20,7 @@ export async function onRequest({ request, env }) {
     JSON.stringify({
       ok: true,
       apoderado: c.apoderado_nombre,
+      taller: c.taller_nombre || 'Taller',
       periodo: c.periodo,
       periodoLabel: periodLabel(c.periodo),
       alumnos: c.alumnos,
@@ -27,6 +28,8 @@ export async function onRequest({ request, env }) {
       monto: c.monto,
       estado: c.estado,
       paidAt: c.paid_at || null,
+      vencimiento: vencimientoISO(c.periodo, c.dia_vencimiento),
+      alerta: pagoAlerta(c.periodo, c.dia_vencimiento, c.estado),
     }),
     { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } }
   );

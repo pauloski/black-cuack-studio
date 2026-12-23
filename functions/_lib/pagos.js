@@ -143,13 +143,37 @@ export function mensualidadCLP(env) {
   return Number.isFinite(n) && n > 0 ? n : NaN;
 }
 
+/* --- Alerta de vencimiento (3 niveles) ------------------------------------
+   A partir del día de vencimiento del taller, para una cuota NO pagada:
+     nivel 3 'Fuera de plazo' (venció) · 2 'Vence pronto' (≤2 días) ·
+     1 'Por vencer' (≤5 días) · 0 al día. Las pagadas/pausadas → nivel 0. */
+export function pagoAlerta(periodo, diaVenc, estado, now = new Date()) {
+  if (estado === 'paid' || estado === 'paused') return { nivel: 0, label: '' };
+  const dia = Math.min(Math.max(Number(diaVenc) || 5, 1), 28);
+  // Vence al final del día `dia` del mes del periodo, hora de Chile (UTC-03 aprox.).
+  const due = Date.parse(`${periodo}-${String(dia).padStart(2, '0')}T23:59:59-03:00`);
+  if (Number.isNaN(due)) return { nivel: 0, label: '' };
+  const days = (due - now.getTime()) / 86400000;
+  if (days < 0) return { nivel: 3, label: 'Fuera de plazo' };
+  if (days <= 2) return { nivel: 2, label: 'Vence pronto' };
+  if (days <= 5) return { nivel: 1, label: 'Por vencer' };
+  return { nivel: 0, label: '' };
+}
+export function vencimientoISO(periodo, diaVenc) {
+  const dia = Math.min(Math.max(Number(diaVenc) || 5, 1), 28);
+  return `${periodo}-${String(dia).padStart(2, '0')}`;
+}
+
 /* --- Acceso a datos (D1) --------------------------------------------------- */
-/* Cobro + datos del apoderado (nombre/email/teléfono) para el link y el webhook. */
+/* Cobro + datos del apoderado y del taller (para el link, el webhook y el asunto). */
 export async function getCobroJoin(db, id) {
   return db
     .prepare(
-      `SELECT c.*, a.nombre AS apoderado_nombre, a.email AS apoderado_email, a.telefono AS apoderado_telefono
-       FROM cobros c JOIN apoderados a ON a.id = c.apoderado_id
+      `SELECT c.*, a.nombre AS apoderado_nombre, a.email AS apoderado_email, a.telefono AS apoderado_telefono,
+              t.nombre AS taller_nombre, t.dia_vencimiento AS dia_vencimiento
+       FROM cobros c
+       JOIN apoderados a ON a.id = c.apoderado_id
+       LEFT JOIN talleres t ON t.id = c.taller_id
        WHERE c.id = ?`
     )
     .bind(id)
@@ -267,8 +291,9 @@ export async function pendingCobrosForRut(db, rut, ids) {
   const marks = list.map(() => '?').join(',');
   const { results } = await db
     .prepare(
-      `SELECT c.*, a.email AS apoderado_email, a.nombre AS apoderado_nombre
+      `SELECT c.*, a.email AS apoderado_email, a.nombre AS apoderado_nombre, t.nombre AS taller_nombre
        FROM cobros c JOIN apoderados a ON a.id = c.apoderado_id
+       LEFT JOIN talleres t ON t.id = c.taller_id
        WHERE a.rut = ? AND a.activo = 1 AND c.estado != 'paid' AND c.id IN (${marks})`
     )
     .bind(r, ...list)

@@ -19,9 +19,11 @@ CREATE TABLE IF NOT EXISTS talleres (
   mes_inicio TEXT NOT NULL,               -- 'YYYY-MM'
   mes_fin    TEXT NOT NULL,               -- 'YYYY-MM'
   monto      INTEGER NOT NULL CHECK (monto >= 0),  -- mensualidad por alumno (CLP)
+  dia_vencimiento INTEGER NOT NULL DEFAULT 5,      -- día del mes en que vence cada cuota (para alertas)
   activo     INTEGER NOT NULL DEFAULT 1,
   created_at TEXT
 );
+-- Para bases ya creadas:  ALTER TABLE talleres ADD COLUMN dia_vencimiento INTEGER NOT NULL DEFAULT 5;
 
 -- Quién paga (pertenece a un taller).
 CREATE TABLE IF NOT EXISTS apoderados (

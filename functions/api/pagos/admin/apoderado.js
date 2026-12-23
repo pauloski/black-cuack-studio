@@ -10,7 +10,7 @@
 
 import { json } from '../../../_lib/flow.js';
 import { requireAdmin } from '../../../_lib/admin-auth.js';
-import { upsertApoderado, isValidRut, getTaller, periodLabel, signLink } from '../../../_lib/pagos.js';
+import { upsertApoderado, isValidRut, getTaller, periodLabel, signLink, pagoAlerta, vencimientoISO } from '../../../_lib/pagos.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -26,19 +26,24 @@ export async function onRequest({ request, env }) {
     if (!id) return json({ error: 'Falta id.' }, 400);
     const ap = await db.prepare('SELECT * FROM apoderados WHERE id = ?').bind(id).first();
     if (!ap) return json({ error: 'No encontrado.' }, 404);
+    const taller = await getTaller(db, ap.taller_id);
+    const diaVenc = taller ? taller.dia_vencimiento : 5;
     const alumnos = (await db.prepare('SELECT nombre, curso, activo FROM alumnos WHERE apoderado_id = ?').bind(id).all()).results || [];
-    const cobros = (await db.prepare('SELECT id, periodo, n_alumnos, alumnos, monto, estado, paid_at FROM cobros WHERE apoderado_id = ? ORDER BY periodo DESC').bind(id).all()).results || [];
+    const cobros = (await db.prepare('SELECT id, periodo, n_alumnos, alumnos, monto, estado, paid_at, flow_order, flow_token FROM cobros WHERE apoderado_id = ? ORDER BY periodo DESC').bind(id).all()).results || [];
     const origin = new URL(request.url).origin;
     const rows = await Promise.all(
       cobros.map(async (c) => ({
-        ...c,
-        periodoLabel: periodLabel(c.periodo),
+        id: c.id, periodo: c.periodo, periodoLabel: periodLabel(c.periodo),
+        n_alumnos: c.n_alumnos, alumnos: c.alumnos, monto: c.monto, estado: c.estado,
+        paid_at: c.paid_at, flow_order: c.flow_order,
+        vencimiento: vencimientoISO(c.periodo, diaVenc),
+        alerta: pagoAlerta(c.periodo, diaVenc, c.estado),
         payLink: env.PAGOS_LINK_SECRET ? origin + '/animakids/pagos?c=' + encodeURIComponent(await signLink(env.PAGOS_LINK_SECRET, c.id)) : null,
       }))
     );
     const pagado = cobros.filter((c) => c.estado === 'paid').reduce((s, c) => s + Number(c.monto), 0);
-    const pendiente = cobros.filter((c) => c.estado !== 'paid').reduce((s, c) => s + Number(c.monto), 0);
-    return json({ ok: true, apoderado: ap, alumnos, cobros: rows, resumen: { pagado, pendiente } });
+    const pendiente = cobros.filter((c) => c.estado === 'pending' || c.estado === 'overdue').reduce((s, c) => s + Number(c.monto), 0);
+    return json({ ok: true, apoderado: ap, taller: taller ? { id: taller.id, nombre: taller.nombre, dia_vencimiento: diaVenc } : null, alumnos, cobros: rows, resumen: { pagado, pendiente } });
   }
 
   if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
