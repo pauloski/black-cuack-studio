@@ -80,36 +80,45 @@ export async function onRequest({ request, env }) {
   await syncTaller(db, await getTaller(db, tallerId));
   await syncTaller(db, await getTaller(db, cursoId));
 
-  // 4) Simular pagos previos en el taller en curso (deja Oct/Nov/Dic con distinto avance
-  //    → algunos quedan atrasados para ver los botones de DM personal).
+  // 4) Pagos de ejemplo en el taller en curso → cada mes ilustra un CASO distinto
+  //    (se ven con ?t=taller-encurso-demo&m=<mes>&sub=recordatorios):
+  //    · 2026-10: 100% dentro de los 5 días (1 envío)
+  //    · 2026-11: parcial 4/6, progresión con 2º envío
+  //    · 2026-12: parcial 2/6, hoy fuera de plazo → aparecen los pendientes 1:1
+  //    · 2027-01 / 02: Camila paga por adelantado (caso borde)
   const apId = (u) => apoderadoId(u + '@demo.cl');
-  const paid = [
-    // [usuario, periodos pagados]
-    ['camila.rojas', ['2026-10', '2026-11', '2026-12']],
-    ['diego.fuentes', ['2026-10', '2026-11', '2026-12']],
-    ['valentina.soto', ['2026-10', '2026-11']],
-    ['matias.herrera', ['2026-10', '2026-11']],
-    ['francisca.diaz', ['2026-10']],
-    // sebastian.munoz: nada pagado → todo atrasado
+  const pagos = [
+    // [usuario, periodo, fecha de pago ISO]
+    ['camila.rojas', '2026-10', '2026-10-02'], ['diego.fuentes', '2026-10', '2026-10-02'],
+    ['valentina.soto', '2026-10', '2026-10-03'], ['matias.herrera', '2026-10', '2026-10-04'],
+    ['francisca.diaz', '2026-10', '2026-10-04'], ['sebastian.munoz', '2026-10', '2026-10-05'],
+    ['camila.rojas', '2026-11', '2026-11-04'], ['diego.fuentes', '2026-11', '2026-11-05'],
+    ['valentina.soto', '2026-11', '2026-11-07'], ['matias.herrera', '2026-11', '2026-11-08'],
+    ['camila.rojas', '2026-12', '2026-12-06'], ['diego.fuentes', '2026-12', '2026-12-06'],
+    ['camila.rojas', '2027-01', '2026-12-20'], ['camila.rojas', '2027-02', '2026-12-20'],
   ];
+  // Reinicia los cobros del taller en curso para que el demo sea reproducible al recargar.
+  await db.prepare("UPDATE cobros SET estado='pending', paid_at=NULL, flow_order=NULL WHERE taller_id = ?").bind(cursoId).run();
   const upd = [];
-  for (const [u, pers] of paid) {
-    for (const per of pers) {
-      upd.push(
-        db.prepare("UPDATE cobros SET estado='paid', paid_at=?, flow_order=? WHERE id=? AND estado!='paid'")
-          .bind(`${per}-06T12:00:00.000Z`, 'DEMO-' + per.replace('-', ''), cobroId(cursoId, apId(u), per))
-      );
-    }
+  for (const [u, per, at] of pagos) {
+    upd.push(
+      db.prepare("UPDATE cobros SET estado='paid', paid_at=?, flow_order=? WHERE id=? AND estado!='paid'")
+        .bind(`${at}T12:00:00.000Z`, 'DEMO-' + per.replace('-', '') + '-' + u.slice(0, 3), cobroId(cursoId, apId(u), per))
+    );
   }
   if (upd.length) await db.batch(upd);
 
-  // 5) Trazabilidad de ejemplo: dos envíos al grupo para Diciembre (avance creciente).
+  // 5) Trazabilidad de envíos: Oct 1 envío, Nov y Dic con 2 (avance creciente).
   await db.prepare('DELETE FROM envios WHERE taller_id = ?').bind(cursoId).run();
+  const mkEnv = (per, i, at, np, nt, msg) =>
+    db.prepare('INSERT INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(`${cursoId}:${per}:${i}`, cursoId, per, 'grupo', msg, np, nt, at);
   await db.batch([
-    db.prepare('INSERT INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)')
-      .bind(cursoId + ':2026-12:1', cursoId, '2026-12', 'grupo', 'Recordatorio de diciembre (demo)', 1, 6, '2026-12-05T13:00:00.000Z'),
-    db.prepare('INSERT INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)')
-      .bind(cursoId + ':2026-12:2', cursoId, '2026-12', 'grupo', 'Segundo aviso de diciembre (demo)', 2, 6, '2026-12-12T13:00:00.000Z'),
+    mkEnv('2026-10', 1, '2026-10-02T13:00:00.000Z', 0, 6, 'Hola familias 👋 Recordatorio de octubre (demo).'),
+    mkEnv('2026-11', 1, '2026-11-02T13:00:00.000Z', 0, 6, 'Hola familias 👋 Recordatorio de noviembre (demo).'),
+    mkEnv('2026-11', 2, '2026-11-06T13:00:00.000Z', 2, 6, 'Hola familias, segundo aviso de noviembre (demo).'),
+    mkEnv('2026-12', 1, '2026-12-05T13:00:00.000Z', 1, 6, 'Hola familias 👋 Recordatorio de diciembre (demo).'),
+    mkEnv('2026-12', 2, '2026-12-12T13:00:00.000Z', 2, 6, 'Hola familias, segundo aviso de diciembre (demo).'),
   ]);
 
   return json({ ok: true, talleres: [tallerId, cursoId], apoderados: NOMBRES.length });

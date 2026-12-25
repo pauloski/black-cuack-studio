@@ -213,7 +213,7 @@ async function tallerDetail(db, env, url, id) {
       completo: total > 0 && pagados >= total,
     };
     grupoMensaje = renderPlantilla(msgs.grupo, { taller: taller.nombre, mes: mesLabelPer, fecha: fechaVenc, link: portalBase });
-    const ev = (await db.prepare('SELECT enviado_at, tipo, n_pagados, n_total FROM envios WHERE taller_id = ? AND periodo = ? ORDER BY enviado_at ASC').bind(id, periodo).all()).results || [];
+    const ev = (await db.prepare('SELECT enviado_at, tipo, mensaje, n_pagados, n_total FROM envios WHERE taller_id = ? AND periodo = ? ORDER BY enviado_at ASC').bind(id, periodo).all()).results || [];
     envios = ev.map((e) => ({ ...e, pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 }));
   }
 
@@ -255,11 +255,26 @@ async function tallerDetail(db, env, url, id) {
   if (periodo) {
     const a = perAgg[periodo] || { total: 0, elegibles: 0, pagados: 0, pagos: [], ultimoPago: null };
     const completo = a.elegibles > 0 && a.pagados >= a.elegibles;
-    const schedule = reminderSchedule(periodo, dia, msgs.secuencia).map((s, i) => ({
-      ...s, enviado: false, i,
-    }));
-    // Marca como "enviado" cada hito que ya tiene un envío registrado en/después de su fecha.
-    for (const s of schedule) s.enviado = envios.some((e) => (e.enviado_at || '').slice(0, 10) >= s.fecha);
+    const nEnv = envios.length;
+    const hoyYMD = new Date().toISOString().slice(0, 10);
+    // Cada hito de la secuencia = un envío al grupo con SU PROPIO mensaje. Los envíos
+    // registrados se asignan EN ORDEN a los hitos (1er envío = 1er recordatorio, aunque
+    // se haya hecho otro día), así el panel marca cuál se hizo y habilita el siguiente.
+    const schedule = reminderSchedule(periodo, dia, msgs.secuencia).map((s, i) => {
+      const mensaje = renderPlantilla((msgs.secuencia[i] || {}).texto || '', { taller: taller.nombre, mes: mesLabelPer, fecha: fechaVenc, link: portalBase });
+      let estado;
+      if (completo) estado = 'completo';
+      else if (i < nEnv) estado = 'enviado';
+      else if (i === nEnv) estado = (hoyYMD >= s.fecha) ? 'listo' : 'espera';
+      else estado = 'bloqueado';
+      const ev = i < nEnv ? envios[i] : null;
+      return {
+        ...s, i, estado, mensaje,
+        enviado: i < nEnv,
+        enviadoAt: ev ? ev.enviado_at : null,
+        actualMensaje: ev ? (ev.mensaje || null) : null,
+      };
+    });
     // Pendientes del mes con link directo (para envío 1:1 tras el plazo).
     const pres = (await db.prepare(
       `SELECT c.id, c.apoderado_id, c.monto, c.estado, a.nombre apoderado, a.email, a.telefono, a.rut

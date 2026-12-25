@@ -197,11 +197,10 @@ export function mensajesDefault() {
     grupo: 'Hola familias 👋 Este mes corresponde el pago de la mensualidad de {{taller}} ({{mes}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!',
     personal: 'Hola {{nombre}} 👋 Tu cuota de {{mes}} de {{taller}} está pendiente. Puedes regularizarla aquí (tu RUT ya viene cargado): {{link}}',
     secuencia: [
-      { momento: '3 días antes', texto: 'Hola {{nombre}}, te recordamos que tu cuota de {{mes}} vence el {{fecha}}. Págala aquí: {{link}}' },
-      { momento: 'Fecha de pago', texto: 'Hola {{nombre}}, hoy corresponde el pago de tu cuota de {{mes}}. Págala aquí: {{link}}' },
-      { momento: 'Fecha límite', texto: 'Hola {{nombre}}, hoy es el último día para pagar tu cuota de {{mes}} sin atraso: {{link}}' },
-      { momento: '1 día de atraso', texto: 'Hola {{nombre}}, tu cuota de {{mes}} quedó vencida. Regularízala aquí: {{link}}' },
-      { momento: '4 días de atraso', texto: 'Hola {{nombre}}, segundo y último aviso de la semana: tu cuota de {{mes}} sigue pendiente. {{link}}' },
+      { momento: '3 días antes', texto: 'Hola familias 👋 Les recordamos que la mensualidad de {{mes}} de {{taller}} vence el {{fecha}}. Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!' },
+      { momento: 'Día de vencimiento', texto: 'Hola familias 👋 Hoy vence la mensualidad de {{mes}} de {{taller}}. Si aún no la pagan, pueden hacerlo con su RUT aquí: {{link}}' },
+      { momento: '1 día de atraso', texto: 'Hola familias, la mensualidad de {{mes}} quedó pendiente. Si ya pagaste ¡gracias!; si no, puedes regularizarla aquí: {{link}}' },
+      { momento: '4 días de atraso', texto: 'Hola familias, último recordatorio de la semana por la mensualidad de {{mes}}. Pueden pagar aquí: {{link}}' },
     ],
   };
 }

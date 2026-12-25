@@ -150,11 +150,10 @@
       grupo:'Hola familias 👋 Este mes corresponde el pago de la mensualidad de {{taller}} ({{mes}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!',
       personal:'Hola {{nombre}} 👋 Tu cuota de {{mes}} de {{taller}} está pendiente. Puedes regularizarla aquí (tu RUT ya viene cargado): {{link}}',
       secuencia:[
-        {momento:'3 días antes',texto:'Hola {{nombre}}, te recordamos que tu cuota de {{mes}} vence el {{fecha}}. Págala aquí: {{link}}'},
-        {momento:'Fecha de pago',texto:'Hola {{nombre}}, hoy corresponde el pago de tu cuota de {{mes}}. Págala aquí: {{link}}'},
-        {momento:'Fecha límite',texto:'Hola {{nombre}}, hoy es el último día para pagar tu cuota de {{mes}} sin atraso: {{link}}'},
-        {momento:'1 día de atraso',texto:'Hola {{nombre}}, tu cuota de {{mes}} quedó vencida. Regularízala aquí: {{link}}'},
-        {momento:'4 días de atraso',texto:'Hola {{nombre}}, segundo y último aviso de la semana: tu cuota de {{mes}} sigue pendiente. {{link}}'},
+        {momento:'3 días antes',texto:'Hola familias 👋 Les recordamos que la mensualidad de {{mes}} de {{taller}} vence el {{fecha}}. Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!'},
+        {momento:'Día de vencimiento',texto:'Hola familias 👋 Hoy vence la mensualidad de {{mes}} de {{taller}}. Si aún no la pagan, pueden hacerlo con su RUT aquí: {{link}}'},
+        {momento:'1 día de atraso',texto:'Hola familias, la mensualidad de {{mes}} quedó pendiente. Si ya pagaste ¡gracias!; si no, puedes regularizarla aquí: {{link}}'},
+        {momento:'4 días de atraso',texto:'Hola familias, último recordatorio de la semana por la mensualidad de {{mes}}. Pueden pagar aquí: {{link}}'},
       ],
     }; }
     function parseMsgs(m){ const d=mensajesDefault(); if(!m) return d; try{ const o=typeof m==='string'?JSON.parse(m):m; return { grupo:typeof o.grupo==='string'?o.grupo:d.grupo, personal:typeof o.personal==='string'?o.personal:d.personal, secuencia:(Array.isArray(o.secuencia)&&o.secuencia.length)?o.secuencia:d.secuencia }; }catch{ return d; } }
@@ -171,7 +170,19 @@
       if(r.status===401){ $('gateErr').textContent='Clave incorrecta.'; return; }
       if(!r.ok){ $('gateErr').textContent='No disponible (revisa configuración).'; return; }
       sessionStorage.setItem(KEY, secret);
-      $('gate').hidden=true; $('panel').hidden=false; render();
+      $('gate').hidden=true; $('panel').hidden=false;
+      if(!applyDeepLink()) render();
+    }
+
+    /* Deep-link por URL: ?t=<tallerId>&m=<YYYY-MM>&sub=listado|recordatorios
+       Útil para abrir un caso directo (ej. demos de comportamiento). */
+    function applyDeepLink() {
+      const p = new URLSearchParams(location.search);
+      const t = p.get('t'); if(!t) return false;
+      TAB = 'talleres';
+      VIEW = { type:'taller', id:t, periodo:p.get('m')||'', filtro:'all', sub:p.get('sub')==='listado'?'listado':'recordatorios' };
+      render();
+      return true;
     }
 
     function setTab(t){ TAB=t; VIEW=null; render(); }
@@ -382,93 +393,103 @@
     }
 
     /* ---------- Sub-tab: RECORDATORIOS AL GRUPO ---------- */
+    /* Esta vista es un ENVÍO MASIVO al grupo: cada recordatorio (rombo en la línea de
+       tiempo) tiene su propio mensaje y se registra desde ahí. Lo individual (1:1) solo
+       aparece cuando ya estamos FUERA DE PLAZO. El mes se elige con un <select>. */
     function recordatoriosHtml(d) {
       if(!d.periodo) return '<div class="panel"><p class="muted">Este taller aún no tiene cobros. Agrega apoderados en la pestaña “Listado”.</p></div>';
       const tl = d.timeline || null;
       const envios = d.envios||[];
       const cz = d.cobranza||{pagados:0,total:0,pct:0,completo:false};
       const mesSel = (d.periodos.find((p)=>p.periodo===d.periodo)||{}).periodoLabel || '';
+      const perOpts = (d.periodos||[]).map((p)=>`<option value="${p.periodo}" ${p.periodo===d.periodo?'selected':''}>${esc(p.periodoLabel)}</option>`).join('') || '<option value="">(sin cobros)</option>';
+      const statusPill = cz.completo
+        ? '<span class="pill ok">✓ Todos pagaron</span>'
+        : `<span class="muted">${cz.pagados}/${tl?tl.elegibles:cz.total} pagados · ${tl?tl.pct:cz.pct}%</span>`;
 
-      // Tira de histórico (clicable).
-      const hist = (d.historial||[]).map((h)=>{
-        const dias = h.diasCompletar;
-        const dLabel = h.completo
-          ? (dias<=0?'✓ al día':`✓ en ${dias} día${dias===1?'':'s'}`)
-          : (h.elegibles?`${h.nEnvios} envío${h.nEnvios===1?'':'s'}`:'—');
-        return `<div class="hcell ${h.periodo===d.periodo?'on':''}" data-per="${esc(h.periodo)}">
-          <div class="hm">${esc(h.periodoLabel)}</div>
-          <div class="hp" style="color:${h.completo?'var(--ok)':h.pct>=50?'var(--fg)':'var(--warn)'}">${h.pct}%</div>
-          <div class="hb"><i style="width:${h.pct}%"></i></div>
-          <div class="hd">${esc(dLabel)}</div>
-        </div>`;
-      }).join('') || '<span class="muted">Sin meses.</span>';
-
-      // Pendientes con link directo (envío 1:1).
+      // Pendientes 1:1 — SOLO fuera de plazo (hoy > vencimiento).
       const pend = (tl&&tl.pendientes)||[];
       const hoyPasoVenc = tl && (tl.now||'').slice(0,10) > tl.venc;
-      const pendTitulo = hoyPasoVenc ? 'Pendientes fuera de plazo · envío directo' : 'Aún pendientes este mes';
-      const pendList = pend.length ? `
-        <table style="margin-top:4px"><thead><tr><th>Apoderado</th><th class="right">Monto</th><th>Estado</th><th>Enviar</th></tr></thead><tbody>
-          ${pend.map((p)=>`<tr>
-            <td><a data-ap="${esc(p.apoderado_id)}">${esc(p.apoderado)}</a><br><span class="muted" style="font-size:12px">${esc(p.email||'')}</span></td>
-            <td class="right">${CLP(p.monto)}</td>
-            <td>${p.alerta&&p.alerta.nivel?`<span class="pill ${p.alerta.nivel===3?'over':p.alerta.nivel===2?'orange':'warn'}">${esc(p.alerta.label)}</span>`:'<span class="pill pend">Pendiente</span>'}</td>
-            <td><div class="acts">
-              ${p.waHref?`<a href="${esc(p.waHref)}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp</button></a>`:`<button class="sm ghost" data-watext="${esc(p.waTexto)}">Copiar DM</button>`}
-              ${p.payLink?`<button class="sm ghost" data-link="${esc(p.payLink)}">Copiar link</button>`:''}
-            </div></td></tr>`).join('')}
-        </tbody></table>`
-        : `<p class="sub" style="margin-top:6px">🎉 Nadie pendiente este mes. ${tl&&tl.completo?`Cobranza completada${tl.diasCompletar!=null?(tl.diasCompletar<=0?' sin atrasos.':` en ${tl.diasCompletar} día${tl.diasCompletar===1?'':'s'} desde el vencimiento.`):'.'}`:''}</p>`;
+      const pendPanel = (hoyPasoVenc && pend.length) ? `
+        <div class="panel">
+          <h3 style="margin:0 0 2px">Pendientes fuera de plazo · envío directo <span class="muted" style="font-weight:600">(${pend.length})</span></h3>
+          <p class="sub" style="margin:0">Ya venció el plazo. A quienes no pagaron con el aviso grupal, envíales un recordatorio 1:1 (link con RUT precargado o WhatsApp).</p>
+          <table style="margin-top:4px"><thead><tr><th>Apoderado</th><th class="right">Monto</th><th>Estado</th><th>Enviar</th></tr></thead><tbody>
+            ${pend.map((p)=>`<tr>
+              <td><a data-ap="${esc(p.apoderado_id)}">${esc(p.apoderado)}</a><br><span class="muted" style="font-size:12px">${esc(p.email||'')}</span></td>
+              <td class="right">${CLP(p.monto)}</td>
+              <td>${p.alerta&&p.alerta.nivel?`<span class="pill ${p.alerta.nivel===3?'over':p.alerta.nivel===2?'orange':'warn'}">${esc(p.alerta.label)}</span>`:'<span class="pill pend">Pendiente</span>'}</td>
+              <td><div class="acts">
+                ${p.waHref?`<a href="${esc(p.waHref)}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp</button></a>`:`<button class="sm ghost" data-watext="${esc(p.waTexto)}">Copiar DM</button>`}
+                ${p.payLink?`<button class="sm ghost" data-link="${esc(p.payLink)}">Copiar link</button>`:''}
+              </div></td></tr>`).join('')}
+          </tbody></table>
+        </div>` : (cz.completo ? `<div class="panel"><p class="sub" style="margin:0">🎉 Nadie pendiente este mes.${tl&&tl.diasCompletar!=null?(tl.diasCompletar<=0?' Todos al día, sin atrasos.':` Cobranza cerrada en ${tl.diasCompletar} día${tl.diasCompletar===1?'':'s'} desde el vencimiento.`):''}</p></div>` : '');
 
       return `
-        <h3 style="margin:0 0 8px">Comportamiento por mes</h3>
-        <div class="hist">${hist}</div>
+        <div class="bar">
+          <div><label>Mes</label><select id="perSelR">${perOpts}</select></div>
+          <div style="align-self:center; padding-bottom:2px">${statusPill}</div>
+        </div>
 
-        <div class="panel" style="margin-top:14px">
-          <div class="rowtop" style="margin-bottom:4px">
-            <h3 style="margin:0">Línea de tiempo · ${esc(mesSel)}</h3>
-            ${cz.completo?'<span class="pill ok">✓ Todos pagaron</span>':`<span class="muted">${cz.pagados}/${tl?tl.elegibles:cz.total} pagados · ${tl?tl.pct:cz.pct}%</span>`}
-          </div>
+        <div class="panel" style="margin-top:6px">
+          <h3 style="margin:0 0 2px">Recordatorios al grupo · ${esc(mesSel)}</h3>
+          <p class="sub" style="margin:0 0 6px">Toca un <b style="color:var(--fg)">rombo</b> para ver el mensaje de ese recordatorio y registrar el envío al grupo. Cada recordatorio tiene su propio texto.</p>
           ${tl?timelineSVG(tl, envios):''}
           <div class="legend">
             <span><i style="background:var(--ok)"></i> Avance de pago</span>
-            <span><i style="background:var(--accent)"></i> Envío registrado</span>
-            <span><i style="background:var(--brand)"></i> Vencimiento</span>
-            <span><svg width="11" height="11"><polygon points="5,0 10,5 5,10 0,5" fill="none" stroke="#9aa3b2"/></svg> Recordatorio agendado</span>
+            <span><i style="background:var(--accent)"></i> Envío hecho</span>
+            <span><i style="background:var(--brand)"></i> Listo para enviar</span>
+            <span><svg width="11" height="11" style="vertical-align:middle"><polygon points="5,1 9,5 5,9 1,5" fill="none" stroke="#9aa3b2"/></svg> Agendado</span>
           </div>
           ${analisisHtml(tl, envios)}
         </div>
 
-        <div class="panel">
-          <h3 style="margin:0 0 2px">Mensaje al grupo · ${esc(mesSel)}</h3>
-          <p class="sub" style="margin:0 0 10px">Un solo aviso para todo el grupo. El link del portal va sin RUT (cada familia entra con el suyo).</p>
-          <textarea id="grpMsg" rows="3" readonly>${esc(d.grupoMensaje||'')}</textarea>
-          <div class="acts" style="margin-top:10px">
-            <button id="sendGrp" ${cz.completo?'disabled':''}>📋 Copiar${d.waGrupo?', abrir grupo':''} y registrar envío</button>
-            ${d.waGrupo?`<a href="${esc(d.waGrupo)}" target="_blank" rel="noopener"><button class="sm ghost">Abrir grupo</button></a>`:'<span class="muted" style="font-size:12.5px; align-self:center">💡 Pega el link del grupo en “Editar taller” → “Mensajes y WhatsApp”.</span>'}
-          </div>
-          ${envios.length?`<ul class="trace">${envios.map((ev,i)=>`<li><span>Envío ${i+1} · ${fecha(ev.enviado_at)}${ev.tipo==='personal'?' (DM)':''}</span><span class="muted">${ev.n_pagados}/${ev.n_total} pagados · ${ev.pct}%</span></li>`).join('')}</ul>`:'<p class="sub" style="margin-top:10px">Aún no registras envíos para este mes. Dispara el primero cuando quieras.</p>'}
-        </div>
-
-        <div class="panel">
-          <h3 style="margin:0 0 2px">${pendTitulo} <span class="muted" style="font-weight:600">(${pend.length})</span></h3>
-          <p class="sub" style="margin:0">Para los que no pagan con el aviso grupal: link personal (RUT precargado) o WhatsApp directo.</p>
-          ${pendList}
-        </div>`;
+        ${pendPanel}`;
     }
 
     function bindRecordatorios(d) {
-      document.querySelectorAll('.hist .hcell').forEach((el)=>el.onclick=()=>renderTaller(el.dataset.per, undefined));
+      const sel = $('perSelR'); if(sel) sel.onchange = (e)=>renderTaller(e.target.value, undefined);
       document.querySelectorAll('#subview [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
-      const sg = $('sendGrp');
-      if(sg) sg.onclick = async()=>{
-        if(d.waGrupo) window.open(d.waGrupo,'_blank','noopener');
-        try{ await navigator.clipboard.writeText(d.grupoMensaje||''); }catch{}
-        sg.disabled = true; sg.textContent = 'Registrando…';
-        const r = await post('/api/pagos/admin/envio',{ op:'log', taller:d.taller.id, periodo:d.periodo, tipo:'grupo', mensaje:d.grupoMensaje });
-        if(r.ok){ renderTaller(); } else { alert((await r.json().catch(()=>({}))).error||'Error'); sg.disabled=false; }
-      };
+      const tl = d.timeline;
+      if(tl) document.querySelectorAll('#subview .pin').forEach((el)=>el.onclick=()=>{
+        const s = (tl.schedule||[])[Number(el.dataset.i)]; if(s) pinModal(s, d);
+      });
       bindRowActions(()=>renderTaller());
+    }
+
+    /* Modal de un recordatorio: muestra SU mensaje y habilita el envío al grupo si corresponde. */
+    function pinModal(s, d) {
+      const puede = s.estado==='listo';
+      const msg = (s.estado==='enviado' && s.actualMensaje) ? s.actualMensaje : (s.mensaje||'');
+      const estadoTxt = {
+        enviado:`✓ Enviado el ${fecha(s.enviadoAt)}`,
+        listo:`🟢 En fecha para enviar · recomendado el ${fecha(s.fecha)}`,
+        espera:`🕓 Aún no corresponde · se habilita el ${fecha(s.fecha)}`,
+        bloqueado:`Primero registra el recordatorio anterior.`,
+        completo:`Este mes ya está todo pagado — no hace falta enviar.`,
+      }[s.estado] || '';
+      modal(`<h2>${esc(s.momento)}</h2>
+        <p class="sub" style="margin-top:2px">${estadoTxt}</p>
+        <label>Mensaje de este recordatorio ${s.estado==='enviado'?'(enviado)':'(se envía al grupo)'}</label>
+        <textarea id="pinMsg" rows="4" readonly>${esc(msg)}</textarea>
+        <p class="sub" style="margin-top:6px">El link va sin RUT: cada familia entra con el suyo. Para cambiar el texto, edítalo en “Editar taller → Mensajes y WhatsApp”.</p>
+        <p class="err" id="pinErr"></p>
+        <div class="acts" style="margin-top:10px">
+          ${puede?`<button id="pinSend">📋 Copiar${d.waGrupo?', abrir grupo':''} y registrar envío</button>`:''}
+          ${d.waGrupo?`<a href="${esc(d.waGrupo)}" target="_blank" rel="noopener"><button class="sm ghost">Abrir grupo</button></a>`:''}
+          <button class="sm ghost" id="pinCopy">Copiar mensaje</button>
+        </div>`, true);
+      $('pinCopy').onclick = async()=>{ try{ await navigator.clipboard.writeText(msg); $('pinCopy').textContent='¡Copiado!'; setTimeout(()=>{ if($('pinCopy')) $('pinCopy').textContent='Copiar mensaje'; },1400);}catch{ prompt('Copia el mensaje:', msg);} };
+      const ps = $('pinSend');
+      if(ps) ps.onclick = async()=>{
+        if(d.waGrupo) window.open(d.waGrupo,'_blank','noopener');
+        try{ await navigator.clipboard.writeText(msg); }catch{}
+        ps.disabled=true; ps.textContent='Registrando…';
+        const r = await post('/api/pagos/admin/envio',{ op:'log', taller:d.taller.id, periodo:d.periodo, tipo:'grupo', mensaje:msg });
+        if(r.ok){ closeModal(); renderTaller(); }
+        else { $('pinErr').textContent=(await r.json().catch(()=>({}))).error||'Error'; ps.disabled=false; ps.textContent='Reintentar'; }
+      };
     }
 
     /* Análisis de conversión: cuántos pagaron tras cada recordatorio. */
@@ -535,12 +556,24 @@
       // Gridlines 0/50/100%.
       const grid=[0,0.5,1].map((g)=>{ const y=yBase-g*(yBase-yTop); return `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#272b38" stroke-dasharray="${g===0?'0':'3 4'}"/><text x="${padL-4}" y="${y+3}" text-anchor="end" font-size="9" fill="#6b7280">${g*100|0}%</text>`; }).join('');
 
-      // Recordatorios agendados (diamantes en el eje; relleno si ya se envió). Agrupa misma fecha.
-      const byDate={}; sched.forEach((s)=>{ (byDate[s.fecha]=byDate[s.fecha]||[]).push(s); });
-      const schedMarks=Object.keys(byDate).map((f)=>{
-        const g=byDate[f]; const px=x(T(f)); const enviado=g.some((s)=>s.enviado);
-        const lab=g.map((s)=>{ const t=(s.momento||'').toLowerCase(); if(/antes/.test(t))return '−'+Math.abs(s.offset)+'d'; if(/pago/.test(t))return 'pago'; if(/l[ií]mite/.test(t))return 'límite'; if(/atraso|vencid/.test(t))return '+'+s.offset+'d'; return s.offset>0?'+'+s.offset+'d':(s.offset<0?'−'+Math.abs(s.offset)+'d':'0'); }).join(' · ');
-        return `<g><polygon points="${px},${yBase-5} ${px+5},${yBase} ${px},${yBase+5} ${px-5},${yBase}" fill="${enviado?'#34d399':'#171a23'}" stroke="${enviado?'#34d399':'#6b7280'}"><title>${esc(lab)} · ${esc(f)}${enviado?' (enviado)':''}</title></polygon><text x="${px}" y="${yBase+16}" text-anchor="middle" font-size="8.5" fill="#9aa3b2">${esc(lab)}</text></g>`;
+      // Recordatorios agendados: un rombo CLICABLE por hito, color según estado.
+      // (enviado=verde, listo=amarillo, espera/bloqueado=hueco). Nudge si se solapan.
+      const shortMom=(s)=>{ const t=(s.momento||'').toLowerCase(); if(/antes/.test(t))return '−'+Math.abs(s.offset)+'d'; if(/atraso|vencid|despu/.test(t))return '+'+s.offset+'d'; if(/vence|pago/.test(t))return 'vence'; if(/l[ií]mite/.test(t))return 'límite'; return s.offset>0?'+'+s.offset+'d':(s.offset<0?'−'+Math.abs(s.offset)+'d':'0'); };
+      const stStyle=(st)=>({enviado:['#34d399','#34d399',1],listo:['#ffcc3f','#ffcc3f',1],espera:['#171a23','#9aa3b2',1],bloqueado:['#171a23','#3a4050',.55],completo:['#171a23','#6b7280',.8]}[st]||['#171a23','#6b7280',1]);
+      const pinsSorted=sched.slice().sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.i-b.i);
+      let lastPX=-99;
+      const schedMarks=pinsSorted.map((s)=>{
+        let px=x(T(s.fecha)); if(px-lastPX<14) px=lastPX+14; lastPX=px;
+        const [fill,stroke,op]=stStyle(s.estado);
+        const chk=s.estado==='enviado'?`<text x="${px}" y="${yBase+3.3}" text-anchor="middle" font-size="7.5" font-weight="bold" fill="#06331a" pointer-events="none">✓</text>`:'';
+        const hint=s.estado==='enviado'?' (enviado)':s.estado==='listo'?' (listo para enviar)':s.estado==='espera'?' (agendado)':'';
+        return `<g class="pin" data-i="${s.i}" style="cursor:pointer">
+          <circle cx="${px}" cy="${yBase}" r="12" fill="transparent"/>
+          <polygon points="${px},${yBase-6} ${px+6},${yBase} ${px},${yBase+6} ${px-6},${yBase}" fill="${fill}" stroke="${stroke}" stroke-width="1.6" opacity="${op}"/>
+          ${chk}
+          <text x="${px}" y="${yBase+18}" text-anchor="middle" font-size="8.5" fill="#9aa3b2" pointer-events="none">${esc(shortMom(s))}</text>
+          <title>${esc(s.momento)} · ${esc(s.fecha)}${hint}</title>
+        </g>`;
       }).join('');
 
       // Vencimiento (línea marca) + Hoy (punteada).
