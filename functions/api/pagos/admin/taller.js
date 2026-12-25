@@ -15,8 +15,11 @@ import { requireAdmin } from '../../../_lib/admin-auth.js';
 import {
   listTalleres, getTaller, slug, periodRange, periodLabel, PERIODO_RE, currentPeriodo,
   syncTaller, setMembership, signLink, pagoAlerta, formatRut,
-  parseMensajes, renderPlantilla, waPhone, vencimientoISO,
+  parseMensajes, renderPlantilla, waPhone, vencimientoISO, reminderSchedule,
 } from '../../../_lib/pagos.js';
+
+const DAY = 86400000;
+const diffDias = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / DAY);
 
 const validRange = (a, b) => PERIODO_RE.test(a) && PERIODO_RE.test(b) && periodRange(a, b).length > 0;
 const clampDia = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(Math.max(n, 1), 28) : 5; };
@@ -214,6 +217,80 @@ async function tallerDetail(db, env, url, id) {
     envios = ev.map((e) => ({ ...e, pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 }));
   }
 
+  // ---- Histórico por mes (comportamiento de cobranza) + línea de tiempo del mes ----
+  // Elegibles = cobros que SÍ deben pagar (excluye pausados/exentos). El % se calcula sobre elegibles.
+  const allCobros = (await db.prepare(
+    "SELECT periodo, estado, paid_at FROM cobros WHERE taller_id = ?"
+  ).bind(id).all()).results || [];
+  const enviosPorPer = (await db.prepare(
+    'SELECT periodo, COUNT(*) n, MIN(enviado_at) primero FROM envios WHERE taller_id = ? GROUP BY periodo'
+  ).bind(id).all()).results || [];
+  const envMap = {}; for (const e of enviosPorPer) envMap[e.periodo] = { n: e.n, primero: e.primero };
+  const perAgg = {}; // periodo -> { total, elegibles, pagados, pagos:[paid_at], ultimoPago }
+  for (const c of allCobros) {
+    const a = perAgg[c.periodo] || (perAgg[c.periodo] = { total: 0, elegibles: 0, pagados: 0, pagos: [], ultimoPago: null });
+    a.total++;
+    if (c.estado !== 'paused' && c.estado !== 'exento') a.elegibles++;
+    if (c.estado === 'paid') {
+      a.pagados++;
+      if (c.paid_at) { a.pagos.push(c.paid_at); if (!a.ultimoPago || c.paid_at > a.ultimoPago) a.ultimoPago = c.paid_at; }
+    }
+  }
+  const historial = periodos.map((p) => {
+    const a = perAgg[p.periodo] || { total: 0, elegibles: 0, pagados: 0, pagos: [], ultimoPago: null };
+    const venc = vencimientoISO(p.periodo, dia);
+    const completo = a.elegibles > 0 && a.pagados >= a.elegibles;
+    const em = envMap[p.periodo] || { n: 0, primero: null };
+    return {
+      periodo: p.periodo, periodoLabel: p.periodoLabel,
+      total: a.total, elegibles: a.elegibles, pagados: a.pagados,
+      pct: a.elegibles ? Math.round((a.pagados / a.elegibles) * 100) : 0,
+      nEnvios: em.n, completo,
+      diasCompletar: completo && a.ultimoPago ? diffDias(a.ultimoPago.slice(0, 10), venc) : null,
+    };
+  });
+
+  // Línea de tiempo del mes seleccionado.
+  let timeline = null;
+  if (periodo) {
+    const a = perAgg[periodo] || { total: 0, elegibles: 0, pagados: 0, pagos: [], ultimoPago: null };
+    const completo = a.elegibles > 0 && a.pagados >= a.elegibles;
+    const schedule = reminderSchedule(periodo, dia, msgs.secuencia).map((s, i) => ({
+      ...s, enviado: false, i,
+    }));
+    // Marca como "enviado" cada hito que ya tiene un envío registrado en/después de su fecha.
+    for (const s of schedule) s.enviado = envios.some((e) => (e.enviado_at || '').slice(0, 10) >= s.fecha);
+    // Pendientes del mes con link directo (para envío 1:1 tras el plazo).
+    const pres = (await db.prepare(
+      `SELECT c.id, c.apoderado_id, c.monto, c.estado, a.nombre apoderado, a.email, a.telefono, a.rut
+       FROM cobros c JOIN apoderados a ON a.id = c.apoderado_id
+       WHERE c.taller_id = ? AND c.periodo = ? AND c.estado IN ('pending','overdue')
+       ORDER BY a.nombre`
+    ).bind(id, periodo).all()).results || [];
+    const pendientes = await Promise.all(pres.map(async (r) => {
+      const link = r.rut ? portalBase + '?rut=' + encodeURIComponent(formatRut(r.rut)) : portalBase;
+      const texto = renderPlantilla(msgs.personal, { nombre: r.apoderado, mes: mesLabelPer, taller: taller.nombre, fecha: fechaVenc, link });
+      const fono = waPhone(r.telefono);
+      return {
+        apoderado_id: r.apoderado_id, apoderado: r.apoderado, email: r.email, monto: r.monto,
+        alerta: pagoAlerta(periodo, dia, r.estado),
+        payLink: env.PAGOS_LINK_SECRET ? origin + '/animakids/pagos?c=' + encodeURIComponent(await signLink(env.PAGOS_LINK_SECRET, r.id)) : null,
+        waTexto: texto,
+        waHref: fono ? 'https://wa.me/' + fono + '?text=' + encodeURIComponent(texto) : null,
+      };
+    }));
+    timeline = {
+      venc: fechaVenc, dia, now: new Date().toISOString(),
+      total: a.total, elegibles: a.elegibles, pagados: a.pagados,
+      pct: a.elegibles ? Math.round((a.pagados / a.elegibles) * 100) : 0,
+      completo,
+      completadoAt: completo ? a.ultimoPago : null,
+      diasCompletar: completo && a.ultimoPago ? diffDias(a.ultimoPago.slice(0, 10), fechaVenc) : null,
+      pagos: a.pagos.slice().sort(),
+      schedule, pendientes,
+    };
+  }
+
   // Roster de apoderados del taller (membresías).
   const mem = (await db.prepare(
     `SELECT m.apoderado_id, a.nombre, a.email, a.telefono, a.rut,
@@ -244,7 +321,7 @@ async function tallerDetail(db, env, url, id) {
       recaudadoMes: mesKpi?.recaudado || 0, mesLabel: periodLabel(ym), avance,
     },
     periodos, periodo, filtro, rows, apoderados,
-    cobranza, envios, grupoMensaje,
+    cobranza, envios, grupoMensaje, historial, timeline,
     waGrupo: taller.wa_grupo || null, waNumero: taller.wa_numero || null,
   });
 }

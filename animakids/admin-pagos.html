@@ -70,6 +70,33 @@
     .modal { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; max-width:560px; width:100%; }
     .modal h2 { margin-bottom:4px; }
     .checklist { max-height:280px; overflow:auto; border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin-top:6px; }
+    /* Sub-tabs dentro de la página de taller */
+    .subtabs { display:flex; gap:4px; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:4px; margin:20px 0 18px; width:max-content; max-width:100%; }
+    .subtabs button { background:transparent; color:var(--muted); border-radius:9px; font-weight:700; padding:9px 18px; }
+    .subtabs button.on { background:var(--card); color:var(--fg); box-shadow:0 1px 2px rgba(0,0,0,.3); }
+    /* Histórico de meses (tira clicable) */
+    .hist { display:flex; gap:8px; overflow-x:auto; padding:2px 0 8px; }
+    .hcell { flex:0 0 auto; min-width:92px; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:9px 11px; cursor:pointer; transition:border-color .15s; }
+    .hcell:hover { border-color:var(--muted); }
+    .hcell.on { border-color:var(--brand); background:rgba(255,204,63,.06); }
+    .hcell .hm { font-size:11.5px; color:var(--muted); font-weight:700; white-space:nowrap; }
+    .hcell .hp { font-size:17px; font-weight:800; margin-top:3px; }
+    .hcell .hb { height:5px; border-radius:999px; background:var(--card); margin-top:6px; overflow:hidden; }
+    .hcell .hb > i { display:block; height:100%; background:var(--ok); }
+    .hcell .hd { font-size:10.5px; color:var(--muted); margin-top:5px; white-space:nowrap; }
+    /* Tarjeta de análisis */
+    .analysis { list-style:none; margin:10px 0 0; padding:0; }
+    .analysis li { display:flex; align-items:baseline; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+    .analysis li:last-child { border-bottom:0; }
+    .analysis .dot { width:8px; height:8px; border-radius:999px; flex:0 0 auto; align-self:center; }
+    .analysis b.delta { color:var(--ok); } .analysis b.rem { color:var(--warn); }
+    .headline { font-size:14px; line-height:1.5; }
+    .headline b { color:var(--fg); }
+    .tlwrap { width:100%; overflow-x:auto; margin-top:6px; }
+    .tlwrap svg { display:block; width:100%; min-width:560px; height:auto; }
+    .legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:8px; font-size:12px; color:var(--muted); }
+    .legend span { display:inline-flex; align-items:center; gap:6px; }
+    .legend i { width:11px; height:11px; border-radius:3px; display:inline-block; }
     @media (max-width:820px){ .cards{grid-template-columns:repeat(3,1fr);} }
     @media (max-width:680px){ .cards{grid-template-columns:repeat(2,1fr);} .grid2,.grid3{grid-template-columns:1fr;} th.hide,td.hide{display:none;} }
   </style>
@@ -277,7 +304,8 @@
     }
 
     /* ===================== PÁGINA DE TALLER ===================== */
-    function openTaller(id){ VIEW={ type:'taller', id, periodo:'', filtro:'all' }; render(); }
+    let TALLER_D = null;   // último detalle cargado (para repintar sub-tabs sin refetch)
+    function openTaller(id){ VIEW={ type:'taller', id, periodo:'', filtro:'all', sub:'listado' }; render(); }
     async function renderTaller(periodo, filtro) {
       const id = VIEW.id;
       if(periodo!==undefined) VIEW.periodo=periodo;
@@ -285,26 +313,13 @@
       const q = `?id=${encodeURIComponent(id)}${VIEW.periodo?'&periodo='+VIEW.periodo:''}&filtro=${VIEW.filtro||'all'}`;
       const d = await (await api('/api/pagos/admin/taller'+q)).json();
       if(!d.ok){ VIEW=null; return render(); }
-      const t = d.taller, k = d.kpis;
+      TALLER_D = d; paintTaller();
+    }
+    function setSub(s){ VIEW.sub=s; paintTaller(); }
 
-      const cobros = rowsHtml(d.rows);
-      const perOpts = (d.periodos||[]).map((p)=>`<option value="${p.periodo}" ${p.periodo===d.periodo?'selected':''}>${esc(p.periodoLabel)}</option>`).join('') || '<option value="">(sin cobros)</option>';
-      const f = d.filtro||'all';
-      const cz = d.cobranza||{pagados:0,total:0,pct:0,completo:false};
-      const envios = d.envios||[];
-      const mesSel = (d.periodos.find((p)=>p.periodo===d.periodo)||{}).periodoLabel || '';
-      const grupoPanel = d.periodo ? `
-        <div class="panel" style="margin-top:0">
-          <div class="rowtop" style="margin-bottom:8px"><h3 style="margin:0">Recordatorio al grupo · ${esc(mesSel)}</h3>${cz.completo?'<span class="pill ok">✓ Todos pagaron este mes</span>':`<span class="muted">${cz.pagados}/${cz.total} pagados · ${cz.pct}%</span>`}</div>
-          <div class="progress"><i style="width:${cz.pct}%"></i></div>
-          <textarea id="grpMsg" rows="3" style="margin-top:12px" readonly>${esc(d.grupoMensaje||'')}</textarea>
-          <div class="acts" style="margin-top:10px">
-            <button id="sendGrp" ${cz.completo?'disabled':''}>📋 Copiar${d.waGrupo?', abrir grupo':''} y registrar envío</button>
-            ${d.waGrupo?`<a href="${esc(d.waGrupo)}" target="_blank" rel="noopener"><button class="sm ghost">Abrir grupo</button></a>`:'<span class="muted" style="font-size:12.5px; align-self:center">💡 Pega el link del grupo en “Editar taller” → “Mensajes y WhatsApp”.</span>'}
-          </div>
-          ${envios.length?`<ul class="trace">${envios.map((ev,i)=>`<li><span>Envío ${i+1} · ${fecha(ev.enviado_at)}${ev.tipo==='personal'?' (DM)':''}</span><span class="muted">${ev.n_pagados}/${ev.n_total} pagados · ${ev.pct}%</span></li>`).join('')}</ul>`:'<p class="sub" style="margin-top:10px">Aún no registras envíos para este mes. Dispara el primero cuando quieras.</p>'}
-        </div>` : '';
-
+    function paintTaller() {
+      const d = TALLER_D, t = d.taller, k = d.kpis;
+      const sub = VIEW.sub || 'listado';
       $('view').innerHTML = `
         <a class="back" id="back">← Talleres</a>
         <div class="rowtop">
@@ -317,7 +332,22 @@
           <div class="kpi"><div class="n">${CLP(k.recaudadoMes)}</div><div class="l">Pagos de ${esc(k.mesLabel)}</div></div>
           <div class="kpi accent"><div class="n">${k.avance.mes}/${k.avance.n}</div><div class="l">${esc(k.avance.label)}</div></div>
         </div>
+        <div class="subtabs">
+          <button data-sub="listado" class="${sub==='listado'?'on':''}">Listado</button>
+          <button data-sub="recordatorios" class="${sub==='recordatorios'?'on':''}">Recordatorios al grupo</button>
+        </div>
+        <div id="subview">${sub==='recordatorios'?recordatoriosHtml(d):listadoHtml(d)}</div>`;
+      $('back').onclick = ()=>setTab('talleres');
+      $('editT').onclick = ()=>tallerModal(t);
+      document.querySelectorAll('.subtabs button').forEach((b)=>b.onclick=()=>setSub(b.dataset.sub));
+      if(sub==='recordatorios') bindRecordatorios(d); else bindListado(d);
+    }
 
+    /* ---------- Sub-tab: LISTADO ---------- */
+    function listadoHtml(d) {
+      const perOpts = (d.periodos||[]).map((p)=>`<option value="${p.periodo}" ${p.periodo===d.periodo?'selected':''}>${esc(p.periodoLabel)}</option>`).join('') || '<option value="">(sin cobros)</option>';
+      const f = d.filtro||'all';
+      return `
         <div class="rowtop"><h3 style="margin:0">Cobros por mes</h3><button class="plus sm" id="addAp">+ Agregar apoderados</button></div>
         <div class="bar">
           <div><label>Mes</label><select id="perSel">${perOpts}</select></div>
@@ -327,44 +357,219 @@
             <button data-f="paid" class="${f==='paid'?'on':''}">Pagados</button>
           </div></div>
         </div>
-        ${grupoPanel}
-        <table style="margin-top:14px"><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${cobros}</tbody></table>`;
-      $('back').onclick = ()=>setTab('talleres');
-      $('editT').onclick = ()=>tallerModal(t);
-      $('addAp').onclick = ()=>addApoderadosModal(t, (d.apoderados||[]).map((a)=>a.apoderado_id));
+        <table style="margin-top:14px"><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${rowsHtml(d.rows)}</tbody></table>`;
+    }
+    function bindListado(d) {
+      $('addAp').onclick = ()=>addApoderadosModal(d.taller, (d.apoderados||[]).map((a)=>a.apoderado_id));
       $('perSel').onchange = (e)=>renderTaller(e.target.value, undefined);
       document.querySelectorAll('#seg button').forEach((b)=>b.onclick=()=>renderTaller(undefined, b.dataset.f));
-      document.querySelectorAll('[data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
-      const sg = $('sendGrp');
-      if(sg) sg.onclick = async()=>{
-        if(d.waGrupo) window.open(d.waGrupo,'_blank','noopener');
-        try{ await navigator.clipboard.writeText(d.grupoMensaje||''); }catch{}
-        sg.disabled = true; sg.textContent = 'Registrando…';
-        const r = await post('/api/pagos/admin/envio',{ op:'log', taller:t.id, periodo:d.periodo, tipo:'grupo', mensaje:d.grupoMensaje });
-        if(r.ok){ renderTaller(); } else { alert((await r.json().catch(()=>({}))).error||'Error'); sg.disabled=false; }
-      };
+      document.querySelectorAll('#subview [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
       bindRowActions(()=>renderTaller());
     }
-
     function rowsHtml(rows) {
       if(!rows||!rows.length) return '<tr><td colspan="5" class="muted">No hay cobros con este filtro.</td></tr>';
       return rows.map((r)=>{
         let acts = '<span class="muted">—</span>';
         if(r.estado!=='paid' && r.estado!=='exento'){
-          // DM personal SOLO para atrasados (fuera de plazo). El resto se cubre con el envío al grupo.
-          let wa = '';
-          if(r.waPersonal){
-            wa = r.waPersonal.href
-              ? `<a href="${esc(r.waPersonal.href)}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp atraso</button></a>`
-              : `<button class="sm ghost" data-watext="${esc(r.waPersonal.texto)}">Copiar DM</button>`;
-          }
+          // El WhatsApp se gestiona en la pestaña "Recordatorios al grupo".
           const pause = r.estado==='paused'?`<button class="sm ghost" data-cobro="unpause" data-id="${esc(r.id)}">Reactivar</button>`:`<button class="sm ghost" data-cobro="pause" data-id="${esc(r.id)}">Pausar</button>`;
-          acts = `<div class="acts">${wa}<button class="sm ghost" data-link="${esc(r.payLink)}">Copiar link</button>${pause}<button class="sm danger" data-cobro="delete" data-id="${esc(r.id)}">Eliminar</button></div>`;
+          acts = `<div class="acts"><button class="sm ghost" data-link="${esc(r.payLink)}">Copiar link</button>${pause}<button class="sm danger" data-cobro="delete" data-id="${esc(r.id)}">Eliminar</button></div>`;
         }
         return `<tr><td><a data-ap="${esc(r.apoderado_id)}">${esc(r.apoderado)}</a><br><span class="muted" style="font-size:12px">${esc(r.email||'')}</span></td>
           <td class="hide">${esc(r.alumnos||'—')} <span class="muted">(${r.n_alumnos})</span></td>
           <td class="right">${CLP(r.monto)}</td><td>${estadoPill(r)}</td><td>${acts}</td></tr>`;
       }).join('');
+    }
+
+    /* ---------- Sub-tab: RECORDATORIOS AL GRUPO ---------- */
+    function recordatoriosHtml(d) {
+      if(!d.periodo) return '<div class="panel"><p class="muted">Este taller aún no tiene cobros. Agrega apoderados en la pestaña “Listado”.</p></div>';
+      const tl = d.timeline || null;
+      const envios = d.envios||[];
+      const cz = d.cobranza||{pagados:0,total:0,pct:0,completo:false};
+      const mesSel = (d.periodos.find((p)=>p.periodo===d.periodo)||{}).periodoLabel || '';
+
+      // Tira de histórico (clicable).
+      const hist = (d.historial||[]).map((h)=>{
+        const dias = h.diasCompletar;
+        const dLabel = h.completo
+          ? (dias<=0?'✓ al día':`✓ en ${dias} día${dias===1?'':'s'}`)
+          : (h.elegibles?`${h.nEnvios} envío${h.nEnvios===1?'':'s'}`:'—');
+        return `<div class="hcell ${h.periodo===d.periodo?'on':''}" data-per="${esc(h.periodo)}">
+          <div class="hm">${esc(h.periodoLabel)}</div>
+          <div class="hp" style="color:${h.completo?'var(--ok)':h.pct>=50?'var(--fg)':'var(--warn)'}">${h.pct}%</div>
+          <div class="hb"><i style="width:${h.pct}%"></i></div>
+          <div class="hd">${esc(dLabel)}</div>
+        </div>`;
+      }).join('') || '<span class="muted">Sin meses.</span>';
+
+      // Pendientes con link directo (envío 1:1).
+      const pend = (tl&&tl.pendientes)||[];
+      const hoyPasoVenc = tl && (tl.now||'').slice(0,10) > tl.venc;
+      const pendTitulo = hoyPasoVenc ? 'Pendientes fuera de plazo · envío directo' : 'Aún pendientes este mes';
+      const pendList = pend.length ? `
+        <table style="margin-top:4px"><thead><tr><th>Apoderado</th><th class="right">Monto</th><th>Estado</th><th>Enviar</th></tr></thead><tbody>
+          ${pend.map((p)=>`<tr>
+            <td><a data-ap="${esc(p.apoderado_id)}">${esc(p.apoderado)}</a><br><span class="muted" style="font-size:12px">${esc(p.email||'')}</span></td>
+            <td class="right">${CLP(p.monto)}</td>
+            <td>${p.alerta&&p.alerta.nivel?`<span class="pill ${p.alerta.nivel===3?'over':p.alerta.nivel===2?'orange':'warn'}">${esc(p.alerta.label)}</span>`:'<span class="pill pend">Pendiente</span>'}</td>
+            <td><div class="acts">
+              ${p.waHref?`<a href="${esc(p.waHref)}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp</button></a>`:`<button class="sm ghost" data-watext="${esc(p.waTexto)}">Copiar DM</button>`}
+              ${p.payLink?`<button class="sm ghost" data-link="${esc(p.payLink)}">Copiar link</button>`:''}
+            </div></td></tr>`).join('')}
+        </tbody></table>`
+        : `<p class="sub" style="margin-top:6px">🎉 Nadie pendiente este mes. ${tl&&tl.completo?`Cobranza completada${tl.diasCompletar!=null?(tl.diasCompletar<=0?' sin atrasos.':` en ${tl.diasCompletar} día${tl.diasCompletar===1?'':'s'} desde el vencimiento.`):'.'}`:''}</p>`;
+
+      return `
+        <h3 style="margin:0 0 8px">Comportamiento por mes</h3>
+        <div class="hist">${hist}</div>
+
+        <div class="panel" style="margin-top:14px">
+          <div class="rowtop" style="margin-bottom:4px">
+            <h3 style="margin:0">Línea de tiempo · ${esc(mesSel)}</h3>
+            ${cz.completo?'<span class="pill ok">✓ Todos pagaron</span>':`<span class="muted">${cz.pagados}/${tl?tl.elegibles:cz.total} pagados · ${tl?tl.pct:cz.pct}%</span>`}
+          </div>
+          ${tl?timelineSVG(tl, envios):''}
+          <div class="legend">
+            <span><i style="background:var(--ok)"></i> Avance de pago</span>
+            <span><i style="background:var(--accent)"></i> Envío registrado</span>
+            <span><i style="background:var(--brand)"></i> Vencimiento</span>
+            <span><svg width="11" height="11"><polygon points="5,0 10,5 5,10 0,5" fill="none" stroke="#9aa3b2"/></svg> Recordatorio agendado</span>
+          </div>
+          ${analisisHtml(tl, envios)}
+        </div>
+
+        <div class="panel">
+          <h3 style="margin:0 0 2px">Mensaje al grupo · ${esc(mesSel)}</h3>
+          <p class="sub" style="margin:0 0 10px">Un solo aviso para todo el grupo. El link del portal va sin RUT (cada familia entra con el suyo).</p>
+          <textarea id="grpMsg" rows="3" readonly>${esc(d.grupoMensaje||'')}</textarea>
+          <div class="acts" style="margin-top:10px">
+            <button id="sendGrp" ${cz.completo?'disabled':''}>📋 Copiar${d.waGrupo?', abrir grupo':''} y registrar envío</button>
+            ${d.waGrupo?`<a href="${esc(d.waGrupo)}" target="_blank" rel="noopener"><button class="sm ghost">Abrir grupo</button></a>`:'<span class="muted" style="font-size:12.5px; align-self:center">💡 Pega el link del grupo en “Editar taller” → “Mensajes y WhatsApp”.</span>'}
+          </div>
+          ${envios.length?`<ul class="trace">${envios.map((ev,i)=>`<li><span>Envío ${i+1} · ${fecha(ev.enviado_at)}${ev.tipo==='personal'?' (DM)':''}</span><span class="muted">${ev.n_pagados}/${ev.n_total} pagados · ${ev.pct}%</span></li>`).join('')}</ul>`:'<p class="sub" style="margin-top:10px">Aún no registras envíos para este mes. Dispara el primero cuando quieras.</p>'}
+        </div>
+
+        <div class="panel">
+          <h3 style="margin:0 0 2px">${pendTitulo} <span class="muted" style="font-weight:600">(${pend.length})</span></h3>
+          <p class="sub" style="margin:0">Para los que no pagan con el aviso grupal: link personal (RUT precargado) o WhatsApp directo.</p>
+          ${pendList}
+        </div>`;
+    }
+
+    function bindRecordatorios(d) {
+      document.querySelectorAll('.hist .hcell').forEach((el)=>el.onclick=()=>renderTaller(el.dataset.per, undefined));
+      document.querySelectorAll('#subview [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
+      const sg = $('sendGrp');
+      if(sg) sg.onclick = async()=>{
+        if(d.waGrupo) window.open(d.waGrupo,'_blank','noopener');
+        try{ await navigator.clipboard.writeText(d.grupoMensaje||''); }catch{}
+        sg.disabled = true; sg.textContent = 'Registrando…';
+        const r = await post('/api/pagos/admin/envio',{ op:'log', taller:d.taller.id, periodo:d.periodo, tipo:'grupo', mensaje:d.grupoMensaje });
+        if(r.ok){ renderTaller(); } else { alert((await r.json().catch(()=>({}))).error||'Error'); sg.disabled=false; }
+      };
+      bindRowActions(()=>renderTaller());
+    }
+
+    /* Análisis de conversión: cuántos pagaron tras cada recordatorio. */
+    function analisisHtml(tl, envios) {
+      if(!tl) return '';
+      const eleg = tl.elegibles||0;
+      if(!eleg) return '<p class="sub" style="margin-top:12px">Este mes no tiene cuotas por cobrar (todas pausadas o exentas).</p>';
+      const pct = (n)=>Math.round((n/eleg)*100);
+      const items = [];
+      if(envios.length){
+        const antes = envios[0].n_pagados||0;
+        items.push({ c:'var(--muted)', h:`<b>${antes}</b> de ${eleg} ya estaban al día antes del 1er recordatorio <span class="muted">(${pct(antes)}%)</span>` });
+        for(let i=0;i<envios.length;i++){
+          const prev = i===0?antes:(envios[i-1].n_pagados||0);
+          const acum = envios[i].n_pagados||0;
+          const delta = Math.max(0, acum-prev);
+          items.push({ c:'var(--accent)', h:`Tras el <b>${i+1}º aviso</b> (${fecha(envios[i].enviado_at)}): ${delta>0?`<b class="delta">+${delta}</b> pagaron`:'nadie nuevo pagó'} <span class="muted">→ ${pct(acum)}%</span>` });
+        }
+        const last = envios[envios.length-1].n_pagados||0;
+        const despues = Math.max(0, (tl.pagados||0)-last);
+        if(despues>0) items.push({ c:'var(--ok)', h:`Después del último aviso: <b class="delta">+${despues}</b> pagaron por su cuenta <span class="muted">→ ${tl.pct}%</span>` });
+      } else {
+        items.push({ c:'var(--muted)', h:`<b>${tl.pagados}</b> de ${eleg} pagados <span class="muted">(${tl.pct}%)</span>. Aún no disparas recordatorios este mes.` });
+      }
+      const rem = Math.max(0, eleg-(tl.pagados||0));
+      if(rem>0) items.push({ c:'var(--warn)', h:`Quedan <b class="rem">${rem}</b> sin pagar <span class="muted">(${pct(rem)}%)</span>${envios.length?' pese a los avisos':''}.` });
+      else if(tl.completo) items.push({ c:'var(--ok)', h:`<b>Cobranza completa.</b> ${tl.diasCompletar!=null?(tl.diasCompletar<=0?'Todos al día sin atrasos.':`Se cerró en ${tl.diasCompletar} día${tl.diasCompletar===1?'':'s'} desde el vencimiento.`):''}` });
+      return `<ul class="analysis">${items.map((it)=>`<li><span class="dot" style="background:${it.c}"></span><span class="headline">${it.h}</span></li>`).join('')}</ul>`;
+    }
+
+    /* Línea de tiempo SVG: avance de pago + recordatorios agendados + envíos + hoy + cierre. */
+    function timelineSVG(tl, envios) {
+      const W=720, padL=20, padR=20, innerW=W-padL-padR, yTop=38, yBase=140, H=184;
+      const DO=(s)=>String(s||'').slice(0,10);
+      const T=(ymd)=>Date.parse(ymd+'T12:00:00Z');
+      const TF=(iso)=>Date.parse(iso);
+      const addD=(ymd,n)=>new Date(T(ymd)+n*86400000).toISOString().slice(0,10);
+      const venc=tl.venc, hoy=DO(tl.now);
+      const cap=addD(venc,45);
+      let start=addD(venc,-8), end=addD(venc,8);
+      const sched=(tl.schedule||[]);
+      sched.forEach((s)=>{ if(s.fecha<start) start=s.fecha; if(s.fecha>end&&s.fecha<=cap) end=s.fecha; });
+      const pagosIn=(tl.pagos||[]).filter((p)=>DO(p)>=start&&DO(p)<=cap);
+      pagosIn.forEach((p)=>{ if(DO(p)>end) end=DO(p); });
+      envios.forEach((e)=>{ const d2=DO(e.enviado_at); if(d2>=start&&d2>end&&d2<=cap) end=d2; });
+      if(hoy>end&&hoy<=cap) end=hoy;
+      if(tl.completadoAt&&DO(tl.completadoAt)>end) end=DO(tl.completadoAt);
+      const sT=T(start), eT=Math.max(T(end), sT+86400000);
+      const x=(ms)=>padL+Math.max(0,Math.min(1,(ms-sT)/(eT-sT)))*innerW;
+      const eleg=tl.elegibles||0;
+      const yF=(cum)=>yBase-(eleg?Math.min(1,cum/eleg):0)*(yBase-yTop);
+
+      // Curva acumulada de pago (step). Anticipados = pagos antes del inicio del eje.
+      const anticip=(tl.pagos||[]).filter((p)=>DO(p)<start).length;
+      const ordered=pagosIn.slice().sort();
+      let cum=anticip;
+      const pts=[[x(sT),cum]];
+      ordered.forEach((p)=>{ cum++; pts.push([x(TF(p)),cum]); });
+      pts.push([x(eT),cum]);
+      let line='M '+pts[0][0]+' '+yF(pts[0][1]);
+      for(let i=1;i<pts.length;i++){ line+=` L ${pts[i][0]} ${yF(pts[i-1][1])} L ${pts[i][0]} ${yF(pts[i][1])}`; }
+      const area=line+` L ${x(eT)} ${yBase} L ${x(sT)} ${yBase} Z`;
+
+      // Gridlines 0/50/100%.
+      const grid=[0,0.5,1].map((g)=>{ const y=yBase-g*(yBase-yTop); return `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#272b38" stroke-dasharray="${g===0?'0':'3 4'}"/><text x="${padL-4}" y="${y+3}" text-anchor="end" font-size="9" fill="#6b7280">${g*100|0}%</text>`; }).join('');
+
+      // Recordatorios agendados (diamantes en el eje; relleno si ya se envió). Agrupa misma fecha.
+      const byDate={}; sched.forEach((s)=>{ (byDate[s.fecha]=byDate[s.fecha]||[]).push(s); });
+      const schedMarks=Object.keys(byDate).map((f)=>{
+        const g=byDate[f]; const px=x(T(f)); const enviado=g.some((s)=>s.enviado);
+        const lab=g.map((s)=>{ const t=(s.momento||'').toLowerCase(); if(/antes/.test(t))return '−'+Math.abs(s.offset)+'d'; if(/pago/.test(t))return 'pago'; if(/l[ií]mite/.test(t))return 'límite'; if(/atraso|vencid/.test(t))return '+'+s.offset+'d'; return s.offset>0?'+'+s.offset+'d':(s.offset<0?'−'+Math.abs(s.offset)+'d':'0'); }).join(' · ');
+        return `<g><polygon points="${px},${yBase-5} ${px+5},${yBase} ${px},${yBase+5} ${px-5},${yBase}" fill="${enviado?'#34d399':'#171a23'}" stroke="${enviado?'#34d399':'#6b7280'}"><title>${esc(lab)} · ${esc(f)}${enviado?' (enviado)':''}</title></polygon><text x="${px}" y="${yBase+16}" text-anchor="middle" font-size="8.5" fill="#9aa3b2">${esc(lab)}</text></g>`;
+      }).join('');
+
+      // Vencimiento (línea marca) + Hoy (punteada).
+      const vx=x(T(venc));
+      const hx=x(T(hoy));
+      const hoyLine=(hoy>=start&&hoy<=end)?`<line x1="${hx}" y1="${yTop-6}" x2="${hx}" y2="${yBase+22}" stroke="#60a5fa" stroke-width="1.2" stroke-dasharray="3 3"/><text x="${hx}" y="${yBase+30}" text-anchor="middle" font-size="9" fill="#60a5fa">Hoy</text>`:'';
+
+      // Envíos reales (puntos sobre la altura de su % snapshot).
+      const envDots=envios.map((e,i)=>{ const px=x(TF(e.enviado_at)); const py=yBase-(Math.min(100,e.pct)/100)*(yBase-yTop); return `<g><circle cx="${px}" cy="${py}" r="4.5" fill="#60a5fa" stroke="#0f1117" stroke-width="1.5"><title>Envío ${i+1} · ${esc(fecha(e.enviado_at))} · ${e.n_pagados}/${e.n_total} (${e.pct}%)</title></circle><text x="${px}" y="${py-8}" text-anchor="middle" font-size="8.5" fill="#60a5fa">${e.pct}%</text></g>`; }).join('');
+
+      // Cierre (último pago cuando se completó).
+      let cierre='';
+      if(tl.completo&&tl.completadoAt){ const cx=x(TF(tl.completadoAt)); cierre=`<g><circle cx="${cx}" cy="${yF(eleg)}" r="5" fill="#34d399" stroke="#0f1117" stroke-width="1.5"><title>Cobranza completa · ${esc(fecha(tl.completadoAt))}</title></circle><text x="${cx}" y="${yF(eleg)-9}" font-size="9" text-anchor="middle" fill="#34d399">✓</text></g>`; }
+
+      // Fechas extremo.
+      const ends=`<text x="${padL}" y="${yBase+30}" font-size="8.5" fill="#6b7280">${esc(start.slice(5))}</text><text x="${W-padR}" y="${yBase+30}" text-anchor="end" font-size="8.5" fill="#6b7280">${esc(end.slice(5))}</text>`;
+      const antLbl=anticip>0?`<text x="${padL}" y="${yF(anticip)-5}" font-size="8.5" fill="#9aa3b2">${anticip} por adelantado</text>`:'';
+
+      return `<div class="tlwrap"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img">
+        ${grid}
+        <path d="${area}" fill="rgba(52,211,153,.12)"/>
+        <path d="${line}" fill="none" stroke="#34d399" stroke-width="2"/>
+        ${antLbl}
+        <line x1="${padL}" y1="${yBase}" x2="${W-padR}" y2="${yBase}" stroke="#3a4050"/>
+        ${schedMarks}${vencMark(vx,yTop,yBase,venc)}${hoyLine}${envDots}${cierre}${ends}
+      </svg></div>`;
+    }
+    function vencMark(vx,yTop,yBase,venc){
+      return `<line x1="${vx}" y1="${yTop-6}" x2="${vx}" y2="${yBase}" stroke="#ffcc3f" stroke-width="1.5"/><text x="${vx}" y="${yTop-10}" text-anchor="middle" font-size="9" fill="#ffcc3f">Vence ${esc(String(venc).slice(8))}</text>`;
     }
     function bindRowActions(reload) {
       document.querySelectorAll('button[data-link]').forEach((b)=>b.onclick=async()=>{

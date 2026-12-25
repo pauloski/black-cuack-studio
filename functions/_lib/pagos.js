@@ -163,6 +163,31 @@ export function vencimientoISO(periodo, diaVenc) {
   const dia = Math.min(Math.max(Number(diaVenc) || 5, 1), 28);
   return `${periodo}-${String(dia).padStart(2, '0')}`;
 }
+/* Suma días a una fecha YYYY-MM-DD y devuelve YYYY-MM-DD (UTC, sin saltos de TZ). */
+export function addDaysISO(ymd, n) {
+  const [y, m, d] = String(ymd).split('-').map(Number);
+  const t = Date.UTC(y, m - 1, d) + Number(n || 0) * 86400000;
+  return new Date(t).toISOString().slice(0, 10);
+}
+/* Offset en días (relativo al vencimiento) inferido del texto del "momento".
+   "3 días antes" → -3, "1 día de atraso" → +1, "fecha de pago/límite" → 0. */
+export function momentoOffset(momento, idx = 0) {
+  const s = String(momento || '').toLowerCase();
+  const num = (s.match(/(\d+)/) || [])[1];
+  if (/antes|previo/.test(s) && num) return -Number(num);
+  if (/(atraso|vencid|despu[eé]s)/.test(s) && num) return Number(num);
+  if (/l[ií]mite|pago|vence|hoy/.test(s)) return 0;
+  return [-3, 0, 0, 1, 4][idx] ?? 0;
+}
+/* Agenda concreta de recordatorios para un periodo: cada momento → fecha real. */
+export function reminderSchedule(periodo, diaVenc, secuencia) {
+  const venc = vencimientoISO(periodo, diaVenc);
+  const seq = Array.isArray(secuencia) && secuencia.length ? secuencia : mensajesDefault().secuencia;
+  return seq.map((s, i) => {
+    const offset = momentoOffset(s.momento, i);
+    return { momento: s.momento, offset, fecha: addDaysISO(venc, offset) };
+  });
+}
 
 /* --- Mensajes de cobranza (plantillas por taller) -------------------------- */
 /* Propuesta predefinida (editable por taller). `grupo` y `personal` se usan en los
