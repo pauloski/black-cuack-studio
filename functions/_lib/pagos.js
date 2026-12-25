@@ -195,16 +195,32 @@ export function hitoDate(periodo, venc, momento, idx = 0) {
   if (/(antes|por\s*vencer|pr[oó]xim)/.test(s)) { const n = num ? +num : 2; return addDaysISO(venc, -n); }
   return [addDaysISO(dia1, -3), dia1, mid(), venc][idx] || dia1;
 }
-/* Agenda concreta de recordatorios para un periodo: cada momento → fecha real.
-   offset = días relativos al vencimiento (solo para etiquetas). */
-export function reminderSchedule(periodo, diaVenc, secuencia) {
+/* Agenda CANÓNICA de los 4 recordatorios recomendados de un periodo. Las fechas son
+   FIJAS (no dependen de las plantillas guardadas, que el usuario puede editar):
+   1) Pago anticipado = día 1 − 3; 2) Inicio de mes = día 1; 3) Día 3 (clamp < venc);
+   4) Día de vencimiento = D. offset = días relativos al vencimiento (solo etiquetas). */
+export function reminderSchedule(periodo, diaVenc) {
   const venc = vencimientoISO(periodo, diaVenc);
-  const seq = Array.isArray(secuencia) && secuencia.length ? secuencia : mensajesDefault().secuencia;
-  return seq.map((s, i) => {
-    const fecha = hitoDate(periodo, venc, s.momento, i);
-    const offset = Math.round((Date.parse(fecha + 'T12:00:00Z') - Date.parse(venc + 'T12:00:00Z')) / 86400000);
-    return { momento: s.momento, offset, fecha };
-  });
+  const dia1 = `${periodo}-01`;
+  const dia3 = `${periodo}-03` < venc ? `${periodo}-03` : addDaysISO(venc, -2);
+  const hitos = [
+    { momento: 'Pago anticipado', fecha: addDaysISO(dia1, -3) },
+    { momento: 'Inicio de mes', fecha: dia1 },
+    { momento: 'Día 3', fecha: dia3 },
+    { momento: 'Día de vencimiento', fecha: venc },
+  ];
+  return hitos.map((h) => ({
+    momento: h.momento,
+    offset: Math.round((Date.parse(h.fecha + 'T12:00:00Z') - Date.parse(venc + 'T12:00:00Z')) / 86400000),
+    fecha: h.fecha,
+  }));
+}
+/* Normaliza la secuencia de recordatorios de grupo a EXACTAMENTE los 4 recomendados.
+   Descarta mensajes de "atraso" (esos van 1:1) y, si no quedan 4, usa el default.
+   Así los talleres con secuencias viejas guardadas muestran igual los 4 correctos. */
+export function normalizaSecuencia(secuencia) {
+  const grupo = (Array.isArray(secuencia) ? secuencia : []).filter((t) => t && t.texto && !/atraso/i.test(t.momento || ''));
+  return grupo.length === 4 ? grupo : mensajesDefault().secuencia;
 }
 /* Frase de cuenta regresiva al vencimiento (d = días restantes = venc - hoy). */
 export function cuentaPhrase(d) {

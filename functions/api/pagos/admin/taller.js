@@ -16,6 +16,7 @@ import {
   listTalleres, getTaller, slug, periodRange, periodLabel, PERIODO_RE, currentPeriodo,
   syncTaller, setMembership, signLink, pagoAlerta, formatRut,
   parseMensajes, renderPlantilla, waPhone, vencimientoISO, reminderSchedule, cuentaPhrase,
+  normalizaSecuencia,
 } from '../../../_lib/pagos.js';
 
 const DAY = 86400000;
@@ -165,8 +166,10 @@ async function tallerDetail(db, env, url, id) {
   const periodo = url.searchParams.get('periodo') || defaultPer;
   const filtro = url.searchParams.get('filtro') || 'all';
 
-  // Mensajes/plantillas del taller.
+  // Mensajes/plantillas del taller. La secuencia se normaliza a los 4 recordatorios
+  // de grupo (así una secuencia vieja guardada no descoloca el riel ni el modal).
   const msgs = parseMensajes(taller.mensajes);
+  msgs.secuencia = normalizaSecuencia(msgs.secuencia);
   const portalBase = origin + '/animakids/pagos';
   const mesLabelPer = periodo ? periodLabel(periodo) : '';
   const fechaVenc = periodo ? vencimientoISO(periodo, dia) : '';
@@ -263,7 +266,7 @@ async function tallerDetail(db, env, url, id) {
     const fechaDMY = toDMY(fechaVenc);
     // Envíos registrados por DÍA (id :<fecha>) → se puede enviar cualquier día del rango.
     const byDate = {}; for (const e of envios) if (e.fecha) byDate[e.fecha] = e;
-    const schedule = reminderSchedule(periodo, dia, msgs.secuencia).map((s, i) => {
+    const schedule = reminderSchedule(periodo, dia).map((s, i) => {
       const mensaje = renderPlantilla((msgs.secuencia[i] || {}).texto || '', { taller: taller.nombre, mes: mesLabelPer, fecha: fechaDMY, link: portalBase, cuenta, dias: diasVenc });
       const ev = byDate[s.fecha] || null;
       let estado;
