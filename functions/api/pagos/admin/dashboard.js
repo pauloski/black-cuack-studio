@@ -17,7 +17,7 @@ export async function onRequest({ request, env }) {
   const [tCount, aCount, apCount, gKpi, mesKpi, mesPend] = await Promise.all([
     db.prepare('SELECT COUNT(*) n, SUM(CASE WHEN activo=1 THEN 1 ELSE 0 END) activos FROM talleres').first(),
     db.prepare('SELECT COUNT(*) alumnos FROM alumnos WHERE activo=1').first(),
-    db.prepare('SELECT COUNT(*) apoderados FROM apoderados WHERE activo=1').first(),
+    db.prepare('SELECT COUNT(*) apoderados FROM apoderados').first(),
     db.prepare("SELECT COALESCE(SUM(CASE WHEN estado='paid' THEN monto ELSE 0 END),0) acumulado, COALESCE(SUM(CASE WHEN estado IN ('pending','overdue') THEN monto ELSE 0 END),0) pendiente FROM cobros").first(),
     db.prepare("SELECT COALESCE(SUM(monto),0) recaudado FROM cobros WHERE estado='paid' AND substr(paid_at,1,7)=?").bind(ym).first(),
     db.prepare("SELECT COALESCE(SUM(monto),0) pendiente FROM cobros WHERE estado IN ('pending','overdue') AND periodo=?").bind(ym).first(),

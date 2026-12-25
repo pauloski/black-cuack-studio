@@ -53,8 +53,10 @@
     .pill.beca { background:rgba(96,165,250,.18); color:var(--accent); }
     .pill.desc { background:rgba(251,191,36,.14); color:var(--warn); }
     .chip { display:inline-block; font-size:11px; padding:1px 8px; border-radius:999px; background:var(--card2); border:1px solid var(--line); color:var(--muted); margin:1px 2px; }
-    .info { display:inline-grid; place-items:center; width:15px; height:15px; border-radius:50%; border:1px solid var(--line); color:var(--muted); font-size:10px; cursor:help; vertical-align:middle; margin-left:3px; font-style:normal; }
+    .info { position:relative; display:inline-grid; place-items:center; width:15px; height:15px; border-radius:50%; border:1px solid var(--line); color:var(--muted); font-size:10px; cursor:help; vertical-align:middle; margin-left:3px; font-style:normal; }
     .info:hover { color:var(--fg); border-color:var(--muted); }
+    .info:hover::after { content:attr(data-tip); position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); width:max-content; max-width:240px; white-space:normal; text-align:left; background:#1b1f2a; color:#fff; font-size:11.5px; font-weight:500; line-height:1.45; padding:8px 10px; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.22); z-index:40; pointer-events:none; }
+    .info:hover::before { content:''; position:absolute; left:50%; bottom:calc(100% + 3px); transform:translateX(-50%); border:5px solid transparent; border-top-color:#1b1f2a; z-index:40; pointer-events:none; }
     /* Acordeón de talleres en el detalle de apoderado */
     details.acc > summary { list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; font-weight:800; }
     details.acc > summary::-webkit-details-marker { display:none; }
@@ -157,7 +159,6 @@
     </div>
     <div class="tabs">
       <button data-tab="resumen" class="on">Resumen</button>
-      <button data-tab="talleres">Talleres</button>
       <button data-tab="apoderados">Apoderados</button>
     </div>
     <div id="view"></div>
@@ -182,7 +183,7 @@
     const waMsgGen = (nombre, mesLabel, taller, link) => `Hola ${nombre} 👋 Te escribo del ${taller}. Te recuerdo la mensualidad de ${mesLabel}. Puedes pagarla fácil aquí: ${link} ¡Gracias!`;
     const MES_ABR = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
     const mesAno = (ym) => { if(!ym) return ''; const [y,m]=String(ym).split('-'); return (MES_ABR[+m-1]||m)+' '+y; };
-    const info = (txt) => `<span class="info" title="${esc(txt)}">ⓘ</span>`;
+    const info = (txt) => `<span class="info" data-tip="${esc(txt)}" title="${esc(txt)}">ⓘ</span>`;
     const alertPill = (al) => (!al||!al.nivel)?'':`<span class="pill ${al.nivel===3?'over':al.nivel===2?'orange':'warn'}">${esc(al.label)}</span>`;
     const estadoPill = (r) => r.estado==='paid'?'<span class="pill ok">Pagada</span>'
       : r.estado==='paused'?'<span class="pill pause">Pausada</span>'
@@ -222,7 +223,7 @@
     function applyDeepLink() {
       const p = new URLSearchParams(location.search);
       const t = p.get('t'); if(!t) return false;
-      TAB = 'talleres';
+      TAB = 'resumen';
       VIEW = { type:'taller', id:t, periodo:p.get('m')||'', filtro:'all', sub:p.get('sub')==='listado'?'listado':'recordatorios' };
       render();
       return true;
@@ -234,40 +235,17 @@
       if(VIEW && VIEW.type==='taller') return renderTaller();
       if(VIEW && VIEW.type==='apoderado') return renderApoderado();
       if(TAB==='resumen') return renderResumen();
-      if(TAB==='talleres') return renderTalleres();
       if(TAB==='apoderados') return renderApoderados();
     }
 
-    /* ===================== RESUMEN (global) ===================== */
+    /* ===================== RESUMEN (global + gestión de talleres) ===================== */
     async function renderResumen() {
-      const d = await (await api('/api/pagos/admin/dashboard')).json();
+      const [d, dt] = await Promise.all([
+        (await api('/api/pagos/admin/dashboard')).json(),
+        (await api('/api/pagos/admin/taller')).json(),
+      ]);
       const g = d.global;
-      const talleres = (d.talleres||[]).map((t)=>`
-        <tr>
-          <td><a data-taller="${esc(t.id)}">${esc(t.nombre)}</a>${t.activo?'':' <span class="pill pause">Inactivo</span>'}</td>
-          <td class="hide">${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))}</td>
-          <td>${t.nApoderados}</td>
-          <td class="right"><span class="muted">${CLP(t.pagado)}</span> / <b>${CLP(t.pendiente)}</b></td>
-          <td><button class="sm ghost" data-taller="${esc(t.id)}">Abrir</button></td>
-        </tr>`).join('') || '<tr><td colspan="5" class="muted">Aún no hay talleres. Créalos en la pestaña Talleres.</td></tr>';
-      $('view').innerHTML = `
-        <div class="cards">
-          <div class="kpi"><div class="n">${g.talleresActivos}/${g.talleres}</div><div class="l">Talleres activos ${info('Talleres con cobros vigentes / total de talleres creados.')}</div></div>
-          <div class="kpi accent"><div class="n">${g.tallereistas}</div><div class="l">Niños ${info('Total de niños/as inscritos (tallereistas) activos.')}</div></div>
-          <div class="kpi"><div class="n">${g.apoderados}</div><div class="l">Apoderados ${info('Personas únicas. Un mismo apoderado puede estar en varios talleres, por eso este número no es la suma de los apoderados por taller.')}</div></div>
-          <div class="kpi"><div class="n">${CLP(g.proyeccion)}</div><div class="l">Ingreso proyectado ${info('Total contratado de todos los talleres: lo ya pagado más lo que falta por cobrar (todas las cuotas del periodo de cada taller).')}</div></div>
-          <div class="kpi ok"><div class="n">${CLP(g.recaudadoMes)}</div><div class="l">Recaudado ${esc(g.mesLabel)} ${info('Pagos recibidos este mes.')}</div></div>
-          <div class="kpi warn"><div class="n">${CLP(g.pendienteMes)}</div><div class="l">Pendiente ${esc(g.mesLabel)} ${info('Cuotas de ESTE mes aún sin pagar. No incluye meses futuros.')}</div></div>
-        </div>
-        <h2>Talleres</h2>
-        <table><thead><tr><th>Taller</th><th class="hide">Meses</th><th>Apod.</th><th class="right">Pagado / Pend.</th><th></th></tr></thead><tbody>${talleres}</tbody></table>`;
-      document.querySelectorAll('[data-taller]').forEach((el)=>el.onclick=()=>openTaller(el.dataset.taller));
-    }
-
-    /* ===================== TALLERES (lista) ===================== */
-    async function renderTalleres() {
-      const d = await (await api('/api/pagos/admin/taller')).json();
-      const rows = (d.talleres||[]).map((t)=>`
+      const talleres = (dt.talleres||[]).map((t)=>`
         <tr>
           <td><a data-taller="${esc(t.id)}"><b>${esc(t.nombre)}</b></a>${t.activo?'':' <span class="pill pause">Inactivo</span>'}<br><span class="muted" style="font-size:12px">${esc(t.id)}</span></td>
           <td>${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))} <span class="muted">(${t.meses}m)</span></td>
@@ -282,8 +260,16 @@
           </div></td>
         </tr>`).join('') || '<tr><td colspan="7" class="muted">Sin talleres. Crea el primero con “+ Nuevo taller”.</td></tr>';
       $('view').innerHTML = `
+        <div class="cards">
+          <div class="kpi"><div class="n">${g.talleresActivos}/${g.talleres}</div><div class="l">Talleres activos ${info('Talleres con cobros vigentes / total de talleres creados.')}</div></div>
+          <div class="kpi accent"><div class="n">${g.tallereistas}</div><div class="l">Niños ${info('Total de niños/as activos. Un niño puede estar en más de un taller, por eso no es la suma de la columna por taller.')}</div></div>
+          <div class="kpi"><div class="n">${g.apoderados}</div><div class="l">Apoderados ${info('Total de apoderados registrados (coincide con la pestaña Apoderados). Uno puede estar en varios talleres, por eso no es la suma de la columna Apod. de la tabla.')}</div></div>
+          <div class="kpi"><div class="n">${CLP(g.proyeccion)}</div><div class="l">Ingreso proyectado ${info('Total contratado de todos los talleres: lo ya pagado más lo que falta por cobrar (todas las cuotas del periodo de cada taller).')}</div></div>
+          <div class="kpi ok"><div class="n">${CLP(g.recaudadoMes)}</div><div class="l">Recaudado ${esc(g.mesLabel)} ${info('Pagos recibidos este mes.')}</div></div>
+          <div class="kpi warn"><div class="n">${CLP(g.pendienteMes)}</div><div class="l">Pendiente ${esc(g.mesLabel)} ${info('Cuotas de ESTE mes aún sin pagar. No incluye meses futuros.')}</div></div>
+        </div>
         <div class="rowtop"><h2 style="margin:0">Talleres</h2><button class="plus" id="newTaller">+ Nuevo taller</button></div>
-        <table><thead><tr><th>Taller</th><th>Meses</th><th class="right">Mensualidad</th><th class="hide">Config</th><th>Apod.</th><th class="right">Pagado / Pend.</th><th>Acciones</th></tr></thead><tbody>${rows}</tbody></table>
+        <table><thead><tr><th>Taller</th><th>Meses</th><th class="right">Mensualidad</th><th class="hide">Config</th><th>Apod.</th><th class="right">Pagado / Pend.</th><th>Acciones</th></tr></thead><tbody>${talleres}</tbody></table>
         <p class="sub" style="margin-top:14px"><a id="demo">Cargar datos de ejemplo</a> <span class="ok-msg" id="demoMsg"></span></p>`;
       document.querySelectorAll('[data-taller]').forEach((el)=>el.onclick=()=>openTaller(el.dataset.taller));
       $('newTaller').onclick = ()=>tallerModal(null);
@@ -291,9 +277,9 @@
       document.querySelectorAll('button[data-del]').forEach((b)=>b.onclick=async()=>{
         if(!confirm('¿Eliminar el taller con sus membresías y cobros? (los apoderados globales se conservan)')) return;
         const r = await post('/api/pagos/admin/taller',{ op:'delete', id:b.dataset.del });
-        if(r.ok) renderTalleres(); else alert('Error');
+        if(r.ok) renderResumen(); else alert('Error');
       });
-      $('demo').onclick = async()=>{ $('demoMsg').textContent='Cargando…'; const r=await post('/api/pagos/admin/demo',{}); const j=await r.json().catch(()=>null); $('demoMsg').textContent = r.ok?`Demo: ${j.apoderados} apoderados.`:'Error'; if(r.ok) renderTalleres(); };
+      $('demo').onclick = async()=>{ $('demoMsg').textContent='Cargando…'; const r=await post('/api/pagos/admin/demo',{}); const j=await r.json().catch(()=>null); $('demoMsg').textContent = r.ok?`Demo: ${j.apoderados} apoderados.`:'Error'; if(r.ok) renderResumen(); };
     }
 
     function tallerModal(t) {
@@ -335,7 +321,7 @@
         const r = await post('/api/pagos/admin/taller',{ op:'save', id:t?t.id:undefined, nombre:$('tNombre').value, monto:Number($('tMonto').value), dia_vencimiento:Number($('tDia').value)||5, acepta_beca:$('tBeca').checked, mes_inicio:$('tIni').value.trim(), mes_fin:$('tFin').value.trim(), wa_grupo:$('tWaGrupo').value.trim(), wa_numero:$('tWaNum').value.trim(), mensajes });
         const j = await r.json().catch(()=>null);
         if(!r.ok){ $('tErr').textContent=(j&&j.error)||'Error.'; return; }
-        closeModal(); if(VIEW&&VIEW.type==='taller') renderTaller(); else renderTalleres();
+        closeModal(); if(VIEW&&VIEW.type==='taller') renderTaller(); else renderResumen();
       };
     }
 
@@ -375,7 +361,7 @@
       const d = TALLER_D, t = d.taller, k = d.kpis;
       const sub = VIEW.sub || 'listado';
       $('view').innerHTML = `
-        <a class="back" id="back">← Talleres</a>
+        <a class="back" id="back">← Resumen</a>
         <div class="rowtop">
           <div><h2 style="margin:0">${esc(t.nombre)}</h2><p class="sub">${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))} · ${CLP(t.monto)}/niño · vence día ${t.dia_vencimiento}${t.acepta_beca?' · acepta beca':''} · ${k.nApoderados} apoderados · ${k.nNinos} niños</p></div>
           <div class="acts"><button class="sm ghost" id="editT">Editar taller</button></div>
@@ -392,7 +378,7 @@
           <button data-sub="recordatorios" class="${sub==='recordatorios'?'on':''}">Recordatorios al grupo</button>
         </div>
         <div id="subview">${sub==='recordatorios'?recordatoriosHtml(d):listadoHtml(d)}</div>`;
-      $('back').onclick = ()=>setTab('talleres');
+      $('back').onclick = ()=>setTab('resumen');
       $('editT').onclick = ()=>tallerModal(t);
       document.querySelectorAll('.subtabs button').forEach((b)=>b.onclick=()=>setSub(b.dataset.sub));
       if(sub==='recordatorios') bindRecordatorios(d); else bindListado(d);
