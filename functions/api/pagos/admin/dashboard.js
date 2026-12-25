@@ -14,12 +14,13 @@ export async function onRequest({ request, env }) {
   const db = env.ORDERS_DB;
   const ym = currentPeriodo();
 
-  const [tCount, aCount, apCount, gKpi, mesKpi] = await Promise.all([
+  const [tCount, aCount, apCount, gKpi, mesKpi, mesPend] = await Promise.all([
     db.prepare('SELECT COUNT(*) n, SUM(CASE WHEN activo=1 THEN 1 ELSE 0 END) activos FROM talleres').first(),
     db.prepare('SELECT COUNT(*) alumnos FROM alumnos WHERE activo=1').first(),
     db.prepare('SELECT COUNT(*) apoderados FROM apoderados WHERE activo=1').first(),
     db.prepare("SELECT COALESCE(SUM(CASE WHEN estado='paid' THEN monto ELSE 0 END),0) acumulado, COALESCE(SUM(CASE WHEN estado IN ('pending','overdue') THEN monto ELSE 0 END),0) pendiente FROM cobros").first(),
     db.prepare("SELECT COALESCE(SUM(monto),0) recaudado FROM cobros WHERE estado='paid' AND substr(paid_at,1,7)=?").bind(ym).first(),
+    db.prepare("SELECT COALESCE(SUM(monto),0) pendiente FROM cobros WHERE estado IN ('pending','overdue') AND periodo=?").bind(ym).first(),
   ]);
 
   const global = {
@@ -29,7 +30,9 @@ export async function onRequest({ request, env }) {
     apoderados: apCount?.apoderados || 0,
     acumulado: gKpi?.acumulado || 0,
     pendiente: gKpi?.pendiente || 0,
+    proyeccion: (gKpi?.acumulado || 0) + (gKpi?.pendiente || 0),   // total contratado (pagado + por cobrar)
     recaudadoMes: mesKpi?.recaudado || 0,
+    pendienteMes: mesPend?.pendiente || 0,
     mesLabel: periodLabel(ym),
   };
 

@@ -143,6 +143,7 @@ async function tallerDetail(db, env, url, id) {
   ).bind(id).first();
   const ym = currentPeriodo();
   const mesKpi = await db.prepare("SELECT COALESCE(SUM(monto),0) recaudado FROM cobros WHERE taller_id = ? AND estado='paid' AND substr(paid_at,1,7)=?").bind(id, ym).first();
+  const mesPendKpi = await db.prepare("SELECT COALESCE(SUM(monto),0) pendiente FROM cobros WHERE taller_id = ? AND estado IN ('pending','overdue') AND periodo=?").bind(id, ym).first();
 
   // Avance del taller: en qué mes del rango vamos (Mes X de N).
   const rango = periodRange(taller.mes_inicio, taller.mes_fin);
@@ -342,7 +343,7 @@ async function tallerDetail(db, env, url, id) {
     kpis: {
       pagado: kpi?.pagado || 0, pendiente: kpi?.pendiente || 0,
       nApoderados: nAp?.n || 0, nNinos: nNi?.n || 0,
-      recaudadoMes: mesKpi?.recaudado || 0, mesLabel: periodLabel(ym), avance,
+      recaudadoMes: mesKpi?.recaudado || 0, pendienteMes: mesPendKpi?.pendiente || 0, mesLabel: periodLabel(ym), avance,
     },
     periodos, periodo, filtro, rows, apoderados,
     cobranza, envios, grupoMensaje, historial, timeline,

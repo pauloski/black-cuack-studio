@@ -53,6 +53,20 @@
     .pill.beca { background:rgba(96,165,250,.18); color:var(--accent); }
     .pill.desc { background:rgba(251,191,36,.14); color:var(--warn); }
     .chip { display:inline-block; font-size:11px; padding:1px 8px; border-radius:999px; background:var(--card2); border:1px solid var(--line); color:var(--muted); margin:1px 2px; }
+    .info { display:inline-grid; place-items:center; width:15px; height:15px; border-radius:50%; border:1px solid var(--line); color:var(--muted); font-size:10px; cursor:help; vertical-align:middle; margin-left:3px; font-style:normal; }
+    .info:hover { color:var(--fg); border-color:var(--muted); }
+    /* Acordeón de talleres en el detalle de apoderado */
+    details.acc > summary { list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; font-weight:800; }
+    details.acc > summary::-webkit-details-marker { display:none; }
+    details.acc > summary::before { content:'▸'; color:var(--muted); font-size:12px; transition:transform .15s; margin-right:2px; }
+    details.acc[open] > summary::before { transform:rotate(90deg); }
+    details.acc .acc-t { flex:1; } .acc-k { font-size:13px; font-weight:600; white-space:nowrap; }
+    /* Barra de comportamiento de pago */
+    .cbar { display:flex; height:18px; border-radius:999px; overflow:hidden; background:var(--card2); border:1px solid var(--line); }
+    .cbar-seg { height:100%; } .cbar-seg.c-ant{background:#34d399;} .cbar-seg.c-enf{background:#fbbf24;} .cbar-seg.c-fue{background:#f87171;}
+    .cbar-leg { display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; font-size:13px; }
+    .cbar-leg .d { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:middle; }
+    .cbar-leg .d.c-ant{background:#34d399;} .cbar-leg .d.c-enf{background:#fbbf24;} .cbar-leg .d.c-fue{background:#f87171;}
     .acts { display:flex; gap:6px; flex-wrap:wrap; }
     .muted { color:var(--muted); } .right { text-align:right; }
     .rowtop { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 12px; }
@@ -165,6 +179,10 @@
     const waTel = (t) => String(t||'').replace(/[^\d]/g,'');
     const waLink = (tel,text) => 'https://wa.me/' + waTel(tel) + '?text=' + encodeURIComponent(text);
     const waMsg = (nombre, periodoLabel, link, monto) => `Hola ${nombre}, aqui el link para pagar la mensualidad de ${periodoLabel}: ${link} - Total ${CLP(monto)}. Gracias!`;
+    const waMsgGen = (nombre, mesLabel, taller, link) => `Hola ${nombre} 👋 Te escribo del ${taller}. Te recuerdo la mensualidad de ${mesLabel}. Puedes pagarla fácil aquí: ${link} ¡Gracias!`;
+    const MES_ABR = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    const mesAno = (ym) => { if(!ym) return ''; const [y,m]=String(ym).split('-'); return (MES_ABR[+m-1]||m)+' '+y; };
+    const info = (txt) => `<span class="info" title="${esc(txt)}">ⓘ</span>`;
     const alertPill = (al) => (!al||!al.nivel)?'':`<span class="pill ${al.nivel===3?'over':al.nivel===2?'orange':'warn'}">${esc(al.label)}</span>`;
     const estadoPill = (r) => r.estado==='paid'?'<span class="pill ok">Pagada</span>'
       : r.estado==='paused'?'<span class="pill pause">Pausada</span>'
@@ -227,19 +245,19 @@
       const talleres = (d.talleres||[]).map((t)=>`
         <tr>
           <td><a data-taller="${esc(t.id)}">${esc(t.nombre)}</a>${t.activo?'':' <span class="pill pause">Inactivo</span>'}</td>
-          <td class="hide">${esc(t.mes_inicio)} → ${esc(t.mes_fin)}</td>
+          <td class="hide">${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))}</td>
           <td>${t.nApoderados}</td>
           <td class="right"><span class="muted">${CLP(t.pagado)}</span> / <b>${CLP(t.pendiente)}</b></td>
           <td><button class="sm ghost" data-taller="${esc(t.id)}">Abrir</button></td>
         </tr>`).join('') || '<tr><td colspan="5" class="muted">Aún no hay talleres. Créalos en la pestaña Talleres.</td></tr>';
       $('view').innerHTML = `
         <div class="cards">
-          <div class="kpi"><div class="n">${g.talleresActivos}/${g.talleres}</div><div class="l">Talleres activos</div></div>
-          <div class="kpi accent"><div class="n">${g.tallereistas}</div><div class="l">Tallereistas (niños)</div></div>
-          <div class="kpi"><div class="n">${g.apoderados}</div><div class="l">Apoderados</div></div>
-          <div class="kpi ok"><div class="n">${CLP(g.acumulado)}</div><div class="l">Acumulado pagado</div></div>
-          <div class="kpi warn"><div class="n">${CLP(g.pendiente)}</div><div class="l">Pendiente total</div></div>
-          <div class="kpi ok"><div class="n">${CLP(g.recaudadoMes)}</div><div class="l">Recaudado ${esc(g.mesLabel)}</div></div>
+          <div class="kpi"><div class="n">${g.talleresActivos}/${g.talleres}</div><div class="l">Talleres activos ${info('Talleres con cobros vigentes / total de talleres creados.')}</div></div>
+          <div class="kpi accent"><div class="n">${g.tallereistas}</div><div class="l">Niños ${info('Total de niños/as inscritos (tallereistas) activos.')}</div></div>
+          <div class="kpi"><div class="n">${g.apoderados}</div><div class="l">Apoderados ${info('Personas únicas. Un mismo apoderado puede estar en varios talleres, por eso este número no es la suma de los apoderados por taller.')}</div></div>
+          <div class="kpi"><div class="n">${CLP(g.proyeccion)}</div><div class="l">Ingreso proyectado ${info('Total contratado de todos los talleres: lo ya pagado más lo que falta por cobrar (todas las cuotas del periodo de cada taller).')}</div></div>
+          <div class="kpi ok"><div class="n">${CLP(g.recaudadoMes)}</div><div class="l">Recaudado ${esc(g.mesLabel)} ${info('Pagos recibidos este mes.')}</div></div>
+          <div class="kpi warn"><div class="n">${CLP(g.pendienteMes)}</div><div class="l">Pendiente ${esc(g.mesLabel)} ${info('Cuotas de ESTE mes aún sin pagar. No incluye meses futuros.')}</div></div>
         </div>
         <h2>Talleres</h2>
         <table><thead><tr><th>Taller</th><th class="hide">Meses</th><th>Apod.</th><th class="right">Pagado / Pend.</th><th></th></tr></thead><tbody>${talleres}</tbody></table>`;
@@ -252,7 +270,7 @@
       const rows = (d.talleres||[]).map((t)=>`
         <tr>
           <td><a data-taller="${esc(t.id)}"><b>${esc(t.nombre)}</b></a>${t.activo?'':' <span class="pill pause">Inactivo</span>'}<br><span class="muted" style="font-size:12px">${esc(t.id)}</span></td>
-          <td>${esc(t.mes_inicio)} → ${esc(t.mes_fin)} <span class="muted">(${t.meses}m)</span></td>
+          <td>${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))} <span class="muted">(${t.meses}m)</span></td>
           <td class="right">${CLP(t.monto)}</td>
           <td class="hide">día ${t.dia_vencimiento}${t.acepta_beca?' · beca':''}</td>
           <td>${t.nApoderados}</td>
@@ -341,7 +359,7 @@
 
     /* ===================== PÁGINA DE TALLER ===================== */
     let TALLER_D = null;   // último detalle cargado (para repintar sub-tabs sin refetch)
-    function openTaller(id){ VIEW={ type:'taller', id, periodo:'', filtro:'all', sub:'listado' }; render(); }
+    function openTaller(id, sub){ VIEW={ type:'taller', id, periodo:'', filtro:'all', sub: sub||'listado' }; render(); }
     async function renderTaller(periodo, filtro) {
       const id = VIEW.id;
       if(periodo!==undefined) VIEW.periodo=periodo;
@@ -359,14 +377,15 @@
       $('view').innerHTML = `
         <a class="back" id="back">← Talleres</a>
         <div class="rowtop">
-          <div><h2 style="margin:0">${esc(t.nombre)}</h2><p class="sub">${esc(t.mes_inicio)} → ${esc(t.mes_fin)} · ${CLP(t.monto)}/niño · vence día ${t.dia_vencimiento}${t.acepta_beca?' · acepta beca':''} · ${k.nApoderados} apoderados · ${k.nNinos} niños</p></div>
+          <div><h2 style="margin:0">${esc(t.nombre)}</h2><p class="sub">${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))} · ${CLP(t.monto)}/niño · vence día ${t.dia_vencimiento}${t.acepta_beca?' · acepta beca':''} · ${k.nApoderados} apoderados · ${k.nNinos} niños</p></div>
           <div class="acts"><button class="sm ghost" id="editT">Editar taller</button></div>
         </div>
-        <div class="cards" style="grid-template-columns:repeat(4,1fr)">
-          <div class="kpi ok"><div class="n">${CLP(k.pagado)}</div><div class="l">Recaudado total</div></div>
-          <div class="kpi warn"><div class="n">${CLP(k.pendiente)}</div><div class="l">Pendiente total</div></div>
-          <div class="kpi"><div class="n">${CLP(k.recaudadoMes)}</div><div class="l">Pagos de ${esc(k.mesLabel)}</div></div>
-          <div class="kpi accent"><div class="n">${k.avance.mes}/${k.avance.n}</div><div class="l">${esc(k.avance.label)}</div></div>
+        <div class="cards" style="grid-template-columns:repeat(5,1fr)">
+          <div class="kpi ok"><div class="n">${CLP(k.pagado)}</div><div class="l">Recaudado total ${info('Todo lo pagado en este taller, sumando todos los meses.')}</div></div>
+          <div class="kpi warn"><div class="n">${CLP(k.pendiente)}</div><div class="l">Pendiente total ${info('Todo lo que falta por cobrar en el taller (todos los meses).')}</div></div>
+          <div class="kpi ok"><div class="n">${CLP(k.recaudadoMes)}</div><div class="l">Recaudado ${esc(k.mesLabel)} ${info('Pagos recibidos este mes.')}</div></div>
+          <div class="kpi warn"><div class="n">${CLP(k.pendienteMes||0)}</div><div class="l">Pendiente ${esc(k.mesLabel)} ${info('Cuotas de ESTE mes aún sin pagar.')}</div></div>
+          <div class="kpi accent"><div class="n">${k.avance.mes}/${k.avance.n}</div><div class="l">${esc(k.avance.label)} ${info('En qué mes del taller vamos (mes actual de total de meses).')}</div></div>
         </div>
         <div class="subtabs">
           <button data-sub="listado" class="${sub==='listado'?'on':''}">Listado</button>
@@ -393,23 +412,34 @@
             <button data-f="paid" class="${f==='paid'?'on':''}">Pagados</button>
           </div></div>
         </div>
-        <table style="margin-top:14px"><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${rowsHtml(d.rows)}</tbody></table>`;
+        <table style="margin-top:14px"><thead><tr><th>Apoderado</th><th class="hide">Niños/as</th><th class="right">Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${rowsHtml(d)}</tbody></table>`;
     }
     function bindListado(d) {
       $('addAp').onclick = ()=>addApoderadosModal(d.taller, (d.apoderados||[]).map((a)=>a.apoderado_id));
       $('perSel').onchange = (e)=>renderTaller(e.target.value, undefined);
       document.querySelectorAll('#seg button').forEach((b)=>b.onclick=()=>renderTaller(undefined, b.dataset.f));
-      document.querySelectorAll('#subview [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
+      document.querySelectorAll('#subview [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap, { tallerId:d.taller.id, sub:'listado' }));
+      document.querySelectorAll('#subview [data-quitarap]').forEach((el)=>el.onclick=async()=>{
+        if(!confirm(`¿Quitar a ${el.dataset.quitarname} del taller? Se conservan sus cuotas pagadas como historial; el apoderado no se elimina.`)) return;
+        const r = await post('/api/pagos/admin/membresia',{ op:'remove', taller:d.taller.id, apoderado:el.dataset.quitarap });
+        if(r.ok) renderTaller(); else alert((await r.json().catch(()=>({}))).error||'Error');
+      });
       bindRowActions(()=>renderTaller());
     }
-    function rowsHtml(rows) {
+    function rowsHtml(d) {
+      const rows = d.rows;
       if(!rows||!rows.length) return '<tr><td colspan="5" class="muted">No hay cobros con este filtro.</td></tr>';
+      const mesLabel = (d.periodos.find((p)=>p.periodo===d.periodo)||{}).periodoLabel || '';
+      const taller = d.taller.nombre;
       return rows.map((r)=>{
         let acts = '<span class="muted">—</span>';
         if(r.estado!=='paid' && r.estado!=='exento'){
-          // El WhatsApp se gestiona en la pestaña "Recordatorios al grupo".
+          // Mensaje directo (DM) con saludo genérico + link; si no hay teléfono, copiar link.
+          const wa = (r.telefono && r.payLink)
+            ? `<a href="${esc(waLink(r.telefono, waMsgGen(r.apoderado, mesLabel, taller, r.payLink)))}" target="_blank" rel="noopener"><button class="sm wa">WhatsApp</button></a>`
+            : `<button class="sm ghost" data-link="${esc(r.payLink)}">Copiar link</button>`;
           const pause = r.estado==='paused'?`<button class="sm ghost" data-cobro="unpause" data-id="${esc(r.id)}">Reactivar</button>`:`<button class="sm ghost" data-cobro="pause" data-id="${esc(r.id)}">Pausar</button>`;
-          acts = `<div class="acts"><button class="sm ghost" data-link="${esc(r.payLink)}">Copiar link</button>${pause}<button class="sm danger" data-cobro="delete" data-id="${esc(r.id)}">Eliminar</button></div>`;
+          acts = `<div class="acts">${wa}${pause}<button class="sm danger" data-quitarap="${esc(r.apoderado_id)}" data-quitarname="${esc(r.apoderado)}">Quitar</button></div>`;
         }
         return `<tr><td><a data-ap="${esc(r.apoderado_id)}">${esc(r.apoderado)}</a><br><span class="muted" style="font-size:12px">${esc(r.email||'')}</span></td>
           <td class="hide">${esc(r.alumnos||'—')} <span class="muted">(${r.n_alumnos})</span></td>
@@ -531,7 +561,7 @@
 
     function bindRecordatorios(d) {
       const sel = $('perSelR'); if(sel) sel.onchange = (e)=>renderTaller(e.target.value, undefined);
-      document.querySelectorAll('#subview [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
+      document.querySelectorAll('#subview [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap, { tallerId:d.taller.id, sub:'recordatorios' }));
       const tl = d.timeline;
       if(tl){
         document.querySelectorAll('#subview .dtick.clk').forEach((el)=>el.onclick=()=>{ if(el.dataset.fecha) dayModal(el.dataset.fecha, d); });
@@ -785,7 +815,29 @@
     }
 
     /* ===================== PÁGINA DE APODERADO ===================== */
-    function openApoderado(id){ VIEW={ type:'apoderado', id }; render(); }
+    function openApoderado(id, from){ VIEW={ type:'apoderado', id, from: from||null }; render(); }
+    /* Distribución del comportamiento de pago del apoderado (cuotas pagadas). */
+    function comportamientoHtml(grupos) {
+      let ant=0, enf=0, fue=0;
+      for(const g of grupos) for(const c of (g.cobros||[])){
+        if(c.estado!=='paid' || !c.paid_at) continue;
+        const dia1=(c.periodo||'')+'-01', venc=String(c.vencimiento||'').slice(0,10), paid=String(c.paid_at).slice(0,10);
+        if(paid<dia1) ant++; else if(venc && paid<=venc) enf++; else fue++;
+      }
+      const tot=ant+enf+fue;
+      if(!tot) return `<div class="panel"><h3 style="margin:0 0 4px">Comportamiento de pago</h3><p class="muted" style="margin:0">Aún no tiene cuotas pagadas para analizar.</p></div>`;
+      const pct=(n)=>Math.round(n/tot*100);
+      const seg=(n,cls)=> n?`<div class="cbar-seg ${cls}" style="width:${pct(n)}%"></div>`:'';
+      return `<div class="panel">
+        <h3 style="margin:0 0 10px">Comportamiento de pago <span class="muted" style="font-weight:400;font-size:13px">· ${tot} cuota${tot===1?'':'s'} pagada${tot===1?'':'s'}</span></h3>
+        <div class="cbar">${seg(ant,'c-ant')}${seg(enf,'c-enf')}${seg(fue,'c-fue')}</div>
+        <div class="cbar-leg">
+          <span><i class="d c-ant"></i> Anticipado <b>${ant}</b> <span class="muted">(${pct(ant)}%)</span></span>
+          <span><i class="d c-enf"></i> En fecha <b>${enf}</b> <span class="muted">(${pct(enf)}%)</span></span>
+          <span><i class="d c-fue"></i> Fuera de plazo <b>${fue}</b> <span class="muted">(${pct(fue)}%)</span></span>
+        </div>
+      </div>`;
+    }
     async function renderApoderado() {
       const d = await (await api('/api/pagos/admin/apoderado?id='+encodeURIComponent(VIEW.id))).json();
       if(!d.ok){ VIEW=null; return render(); }
@@ -793,9 +845,8 @@
       window.__AP = d;
       const grupos = (d.grupos||[]).map((g)=>{
         const cuotas = g.cobros.map((c)=>{
-          const comp = c.estado==='paid'?`<button class="sm ghost" data-comp="${esc(c.id)}">Comprobante</button>`:'';
-          const wa = (c.estado!=='paid'&&c.estado!=='exento'&&a.telefono)?`<a href="${esc(waLink(a.telefono, waMsg(a.nombre,c.periodoLabel,c.payLink,c.monto)))}" target="_blank"><button class="sm wa">WhatsApp</button></a>`:'';
-          return `<tr><td>${esc(c.periodoLabel)}</td><td class="hide">${esc(c.vencimiento)}</td><td class="right">${CLP(c.monto)}</td><td>${estadoPill(c)}</td><td>${c.paid_at?fecha(c.paid_at)+(c.flow_order?` · Flow #${esc(c.flow_order)}`:''):'<span class="muted">—</span>'}</td><td><div class="acts">${comp}${wa}</div></td></tr>`;
+          const comp = c.estado==='paid'?`<button class="sm ghost" data-comp="${esc(c.id)}">Comprobante</button>`:'<span class="muted">—</span>';
+          return `<tr><td>${esc(c.periodoLabel)}</td><td class="hide">${esc(c.vencimiento)}</td><td class="right">${CLP(c.monto)}</td><td>${estadoPill(c)}</td><td>${c.paid_at?fecha(c.paid_at)+(c.flow_order?` · Flow #${esc(c.flow_order)}`:''):'<span class="muted">—</span>'}</td><td>${comp}</td></tr>`;
         }).join('');
         const tj = esc(JSON.stringify(g.taller));
         const hayPend = g.cobros.some((c)=>c.estado==='pending'||c.estado==='overdue');
@@ -806,17 +857,18 @@
             ${hayPaus?`<button class="sm ghost" data-reactivar='${tj}'>Reactivar</button>`:''}
             <button class="sm danger" data-quitar='${tj}'>Quitar del taller</button>
           </div>` : '';
-        return `<div class="panel">
-          <div class="rowtop"><div><h3 style="margin:0">${esc(g.taller_nombre)} ${g.inscrito?'':'<span class="pill pause">ya no inscrito</span>'}</h3>
-            <p class="sub">${g.membresia?('Niños: '+esc(g.membresia.alumnos||'—')+' · '+(ajustePills(g.membresia)||'sin ajustes')):'Historial (sin membresía activa)'}</p></div>
-            <div class="muted" style="font-size:13px">Pagado ${CLP(g.pagado)} · Pend. ${CLP(g.pendiente)}</div></div>
+        return `<details class="panel acc" ${g.inscrito?'open':''}>
+          <summary><span class="acc-t">${esc(g.taller_nombre)} ${g.inscrito?'':'<span class="pill pause">ya no inscrito</span>'}</span>
+            <span class="acc-k muted">Pagado ${CLP(g.pagado)} · Pend. ${CLP(g.pendiente)}</span></summary>
+          <p class="sub" style="margin:8px 0 10px">${g.membresia?('Niños: '+esc(g.membresia.alumnos||'—')+' · '+(ajustePills(g.membresia)||'sin ajustes')):'Historial (sin membresía activa)'}</p>
           <table><thead><tr><th>Mes</th><th class="hide">Vence</th><th class="right">Monto</th><th>Estado</th><th>Fecha de pago</th><th></th></tr></thead><tbody>${cuotas}</tbody></table>
           ${accionesTaller}
-        </div>`;
+        </details>`;
       }).join('') || '<div class="panel"><p class="muted">Este apoderado aún no está inscrito en ningún taller. Usa “+ Agregar a taller”.</p></div>';
 
+      const volver = VIEW.from ? '← Volver al taller' : '← Apoderados';
       $('view').innerHTML = `
-        <a class="back" id="back">← Apoderados</a>
+        <a class="back" id="back">${volver}</a>
         <div class="rowtop">
           <div><h2 style="margin:0">${esc(a.nombre)}</h2><p class="sub">${esc(a.email)} · ${esc(a.telefono||'s/tel')} · ${esc(a.rut||'s/RUT')}</p></div>
           <div class="acts"><button class="sm ghost" id="editAp">Editar datos</button><button class="plus sm" id="addToT">+ Agregar a taller</button></div>
@@ -825,8 +877,9 @@
           <div class="kpi ok"><div class="n">${CLP(d.resumen.pagado)}</div><div class="l">Pagado total</div></div>
           <div class="kpi warn"><div class="n">${CLP(d.resumen.pendiente)}</div><div class="l">Pendiente total</div></div>
         </div>
+        ${comportamientoHtml(d.grupos||[])}
         ${grupos}`;
-      $('back').onclick = ()=>setTab('apoderados');
+      $('back').onclick = ()=>{ const f=VIEW.from; if(f&&f.tallerId){ VIEW=null; openTaller(f.tallerId, f.sub); } else setTab('apoderados'); };
       $('editAp').onclick = ()=>apoderadoModal(a);
       $('addToT').onclick = ()=>addToTallerModal(a.id, (d.grupos||[]).filter((g)=>g.inscrito).map((g)=>g.taller_id));
       document.querySelectorAll('button[data-comp]').forEach((b)=>b.onclick=()=>comprobante(b.dataset.comp));
