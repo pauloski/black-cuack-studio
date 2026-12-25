@@ -84,25 +84,34 @@
     .pbar { background:var(--card2); border:1px solid var(--line); border-radius:999px; height:16px; overflow:hidden; }
     .pbar > i { display:block; height:100%; background:linear-gradient(90deg,#34d399,#10b981); transition:width .3s; }
     .pbar-l { display:flex; justify-content:space-between; gap:10px; margin-top:7px; font-size:13px; }
-    /* Riel del mes con zonas de color (anticipado / en fecha / fuera de plazo) */
-    .rail2 { position:relative; height:110px; margin:14px 10px 2px; }
-    .rail2 .zones { position:absolute; left:0; right:0; top:46px; height:12px; border-radius:6px; overflow:hidden; background:var(--card2); }
+    /* Riel del mes: zonas de color + un punto por día (-3d…+3d) */
+    .rail2 { position:relative; height:104px; margin:16px 10px 2px; }
+    .rail2 .zones { position:absolute; left:0; right:0; top:50px; height:12px; border-radius:6px; overflow:hidden; background:var(--card2); }
     .rail2 .z { position:absolute; top:0; height:100%; }
-    .rail2 .z-ant { background:rgba(52,211,153,.42); }
-    .rail2 .z-fecha { background:rgba(251,191,36,.42); }
-    .rail2 .z-fuera { background:rgba(248,113,113,.42); }
-    .rail2 .zlab { position:absolute; top:26px; transform:translateX(-50%); font-size:10px; font-weight:700; white-space:nowrap; }
-    .rail2 .today { position:absolute; top:36px; height:34px; width:2px; background:var(--accent); border-radius:2px; z-index:3; }
-    .rail2 .today span { position:absolute; top:-15px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--accent); white-space:nowrap; font-weight:700; }
-    .rail2 .donef { position:absolute; top:30px; transform:translateX(-50%); font-size:15px; z-index:4; }
-    .rail2 .pin2 { top:40px; }
-    .pin2 { position:absolute; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; background:none; border:0; padding:0; width:auto; cursor:pointer; z-index:2; }
-    .pin2 .dot { width:24px; height:24px; border-radius:50%; border:2px solid var(--muted); background:var(--card); display:grid; place-items:center; font-size:12px; font-weight:800; color:var(--muted); transition:transform .12s; }
-    .pin2:hover .dot { transform:scale(1.12); }
-    .pin2.enviado .dot { border-color:var(--ok); background:var(--ok); color:#06331a; }
-    .pin2.listo .dot { border-color:var(--brand); background:var(--brand); color:var(--brand-ink); box-shadow:0 0 0 4px rgba(255,204,63,.18); }
-    .pin2 .plab { font-size:10.5px; color:var(--muted); margin-top:7px; text-align:center; white-space:nowrap; font-weight:600; }
-    .pin2 .pday { font-size:9.5px; color:#6b7280; }
+    .rail2 .z-ant { background:rgba(52,211,153,.40); }
+    .rail2 .z-fecha { background:rgba(251,191,36,.40); }
+    .rail2 .z-fuera { background:rgba(248,113,113,.38); }
+    .rail2 .zlab { position:absolute; top:30px; transform:translateX(-50%); font-size:10px; font-weight:700; white-space:nowrap; }
+    /* línea punteada de HOY */
+    .rail2 .todayln { position:absolute; top:40px; height:38px; border-left:2px dashed var(--accent); z-index:4; }
+    .rail2 .todayln span { position:absolute; top:-15px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--accent); white-space:nowrap; font-weight:800; }
+    .rail2 .donef { position:absolute; top:34px; transform:translateX(-50%); font-size:15px; z-index:5; }
+    /* un día del riel */
+    .rail2 .dtick { position:absolute; top:44px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; z-index:2; }
+    .rail2 .dtick.clk { cursor:pointer; }
+    .rail2 .mbox { height:24px; display:grid; place-items:center; }
+    .rail2 .mk { display:grid; place-items:center; }
+    .rail2 .mk-tick { width:7px; height:7px; border-radius:50%; background:#2a3140; border:1px solid #3a4150; }
+    .rail2 .dtick.clk .mk-tick.on { background:#4b5563; border-color:#6b7280; }
+    .rail2 .dtick.clk:hover .mk-tick { transform:scale(1.4); background:var(--muted); }
+    .rail2 .mk-rec { width:22px; height:22px; border-radius:50%; border:2px dashed var(--muted); background:var(--card); font-size:11px; font-weight:800; color:var(--muted); transition:transform .12s; }
+    .rail2 .dtick.clk:hover .mk-rec { transform:scale(1.12); }
+    .rail2 .mk-rec.futuro { border-color:var(--brand); color:var(--brand); }
+    .rail2 .mk-rec.hoy { border-style:solid; border-color:var(--brand); background:var(--brand); color:var(--brand-ink); box-shadow:0 0 0 4px rgba(255,204,63,.18); }
+    .rail2 .mk-rec.omit { border-color:#343b48; color:#4b5563; opacity:.55; }
+    .rail2 .mk-sent { width:22px; height:22px; border-radius:50%; background:var(--ok); color:#06331a; font-size:12px; font-weight:800; }
+    .rail2 .dl { font-size:9.5px; color:#6b7280; margin-top:6px; font-weight:600; }
+    .rail2 .dtick.is-today .dl { color:var(--accent); }
     /* Tarjeta de análisis */
     .analysis { list-style:none; margin:12px 0 0; padding:0; }
     .analysis li { display:flex; align-items:baseline; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
@@ -112,10 +121,7 @@
     .headline { font-size:14px; line-height:1.5; }
     .headline b { color:var(--fg); }
     /* Selector de plantilla en el modal */
-    .tplseg { display:flex; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }
-    .tplseg button { flex:1 1 0; min-width:120px; background:var(--card2); border:1px solid var(--line); color:var(--muted); border-radius:10px; padding:8px 10px; font-size:12.5px; font-weight:700; text-align:left; }
-    .tplseg button.on { border-color:var(--brand); color:var(--fg); background:rgba(255,204,63,.08); }
-    .tplseg button .ds { display:block; font-size:10.5px; color:#6b7280; font-weight:600; margin-top:2px; }
+    select.sel { margin-top:4px; cursor:pointer; }
     @media (max-width:820px){ .cards{grid-template-columns:repeat(3,1fr);} }
     @media (max-width:680px){ .cards{grid-template-columns:repeat(2,1fr);} .grid2,.grid3{grid-template-columns:1fr;} th.hide,td.hide{display:none;} }
   </style>
@@ -459,9 +465,10 @@
         ${pendPanel}`;
     }
 
-    /* Riel del mes con 3 zonas de color: anticipado (día1−3 → día1), en fecha
-       (día1 → vencimiento) y fuera de plazo (vencimiento → +3). Los 4 recordatorios
-       son puntos clicables; marca de bandera cuando se completa el pago. */
+    /* Riel del mes con TODOS los días (-3d…+3d) como puntos clicables y 3 zonas de
+       color: anticipado (día1−3 → día1), en fecha (día1 → vencimiento) y fuera de
+       plazo (vencimiento → +3). Los 4 días recomendados (-3d/1d/3d/5d) van marcados;
+       si su día ya pasó sin enviarse quedan deshabilitados. Línea punteada = hoy. */
     function railHtml(tl) {
       const DO=(s)=>String(s||'').slice(0,10);
       const T=(ymd)=>Date.parse(ymd+'T12:00:00Z');
@@ -471,17 +478,30 @@
       const span=Math.max(1, T(end)-T(start)), PAD=4;
       const pos=(ymd)=>PAD+Math.max(0,Math.min(1,(T(ymd)-T(start))/span))*(100-2*PAD);
       const pS=pos(start), pD1=pos(dia1), pV=pos(venc), pE=pos(end);
-      const shortMom=(s)=>{ const t=(s.momento||'').toLowerCase(); if(/anticipad/.test(t))return 'Anticipado'; if(/inicio|principio|d[ií]a\s*1/.test(t))return 'Día 1'; if(/vence|vencimiento|l[ií]mite/.test(t))return 'Vence'; if(/d[ií]a\s*3|mitad|tercer/.test(t))return 'Día 3'; if(/antes|por\s*vencer|pr[oó]xim/.test(t))return 'Por vencer'; if(/atraso|vencid/.test(t))return '+'+s.offset+'d'; return s.momento; };
-      const pins=(tl.schedule||[]).map((s)=>{
-        const cls = s.estado==='enviado'?'enviado':s.estado==='listo'?'listo':'';
-        const ic = s.estado==='enviado'?'✓':(s.i+1);
-        const dd = Number(DO(s.fecha).slice(8));
-        return `<button class="pin2 ${cls}" data-i="${s.i}" style="left:${pos(s.fecha).toFixed(2)}%" title="${esc(s.momento)} · ${esc(s.fecha)}">
-          <span class="dot">${ic}</span><span class="plab">${esc(shortMom(s))}<span class="pday">día ${dd}</span></span>
-        </button>`;
+      const recByDate={}; (tl.schedule||[]).forEach(s=>{ recByDate[s.fecha]=s; });
+      const sent=new Set((tl.sends||[]).map(x=>DO(x.fecha)));
+      const lab=(f)=>{ const d=Math.round((T(f)-T(dia1))/864e5); if(f<dia1) return d+'d'; if(f<=venc) return (d+1)+'d'; return '+'+Math.round((T(f)-T(venc))/864e5)+'d'; };
+      // Lista de días del rango
+      const days=[]; for(let f=start; f<=end; f=addD(f,1)) days.push(f);
+      const ticks=days.map((f)=>{
+        const rec=recByDate[f]||null, isSent=sent.has(f);
+        const past=f<hoy, today=f===hoy, clickable=(f<=venc && f>=start);
+        let mk, cls;
+        if(isSent){ mk=`<span class="mk mk-sent">✓</span>`; }
+        else if(rec){
+          const st = rec.estado==='omitido'?'omit':(today?'hoy':(past?'omit':'futuro'));
+          mk=`<span class="mk mk-rec ${st}">${rec.i+1}</span>`;
+        } else {
+          mk=`<span class="mk mk-tick${(clickable&&!past)?' on':''}"></span>`;
+        }
+        cls='dtick'+((clickable&&!past)||isSent?' clk':'')+(today?' is-today':'');
+        const title = rec ? `${esc(rec.momento)} · ${esc(fecha(f))}` : `Recordatorio ${esc(lab(f))} · ${esc(fecha(f))}`;
+        return `<div class="${cls}" data-fecha="${f}" style="left:${pos(f).toFixed(2)}%" title="${title}">
+          <span class="mbox">${mk}</span><span class="dl">${esc(lab(f))}</span>
+        </div>`;
       }).join('');
-      const today = (hoy>=start && hoy<=end) ? `<div class="today" style="left:${pos(hoy).toFixed(2)}%"><span>Hoy</span></div>` : '';
-      const comp = (tl.completo && tl.completadoAt) ? `<div class="donef" style="left:${pos(DO(tl.completadoAt)).toFixed(2)}%" title="Pago completo · ${esc(fecha(tl.completadoAt))}">🏁</div>` : '';
+      const today = (hoy>=start && hoy<=end) ? `<div class="todayln" style="left:${pos(hoy).toFixed(2)}%"><span>Hoy</span></div>` : '';
+      const comp = (tl.completo && tl.completadoAt && DO(tl.completadoAt)>=start && DO(tl.completadoAt)<=end) ? `<div class="donef" style="left:${pos(DO(tl.completadoAt)).toFixed(2)}%" title="Pago completo · ${esc(fecha(tl.completadoAt))}">🏁</div>` : '';
       return `<div class="rail2">
         <div class="zones">
           <div class="z z-ant" style="left:${pS.toFixed(2)}%;width:${(pD1-pS).toFixed(2)}%"></div>
@@ -491,7 +511,7 @@
         <div class="zlab" style="left:${((pS+pD1)/2).toFixed(2)}%;color:var(--ok)">Anticipado</div>
         <div class="zlab" style="left:${((pD1+pV)/2).toFixed(2)}%;color:var(--warn)">En fecha</div>
         <div class="zlab" style="left:${((pV+pE)/2).toFixed(2)}%;color:var(--bad)">Fuera de plazo</div>
-        ${pins}${today}${comp}
+        ${ticks}${today}${comp}
       </div>`;
     }
 
@@ -514,32 +534,40 @@
       document.querySelectorAll('#subview [data-ap]').forEach((el)=>el.onclick=()=>openApoderado(el.dataset.ap));
       const tl = d.timeline;
       if(tl){
-        document.querySelectorAll('#subview .pin2').forEach((el)=>el.onclick=()=>{ const s=(tl.schedule||[])[Number(el.dataset.i)]; if(s) pinModal(s, d); });
-        document.querySelectorAll('#subview [data-reco]').forEach((el)=>el.onclick=()=>{ const s=(tl.schedule||[])[Number(el.dataset.reco)]; if(s) pinModal(s, d); });
+        document.querySelectorAll('#subview .dtick.clk').forEach((el)=>el.onclick=()=>{ if(el.dataset.fecha) dayModal(el.dataset.fecha, d); });
+        document.querySelectorAll('#subview [data-reco]').forEach((el)=>el.onclick=()=>{ const s=(tl.schedule||[])[Number(el.dataset.reco)]; if(s) dayModal(s.fecha, d); });
       }
       bindRowActions(()=>renderTaller());
     }
+
+    const shortName = (m)=>{ const t=(m||'').toLowerCase(); if(/anticipad/.test(t))return 'Pago anticipado'; if(/inicio|d[ií]a\s*1/.test(t))return 'Día 1 (inicio de mes)'; if(/vence|vencimiento|l[ií]mite/.test(t))return 'Día de vencimiento'; if(/d[ií]a\s*3|mitad/.test(t))return 'Día 3'; if(/antes|por\s*vencer/.test(t))return 'Por vencer'; return m; };
 
     /* Plantillas en JS (para el preview en vivo del modal). */
     function fillTpl(txt, vars){ return String(txt||'').replace(/\{\{\s*(\w+)\s*\}\}/g,(_,k)=> vars[k]!=null?String(vars[k]):''); }
     function cuentaPhraseJS(d){ const n=Math.round(Number(d)); if(!isFinite(n))return ''; if(n>1)return 'Quedan '+n+' días'; if(n===1)return 'Queda 1 día'; if(n===0)return 'Hoy es el último día'; return 'El plazo ya venció'; }
     function diffDaysJS(a,b){ return Math.round((Date.parse(a+'T12:00:00Z')-Date.parse(b+'T12:00:00Z'))/86400000); }
 
-    /* Modal de un recordatorio: elegir plantilla, enviar al grupo y marcar/desmarcar. */
-    function pinModal(s, d) {
+    /* Modal de un día del riel: select con los 4 recordatorios (o personalizado),
+       mensaje editable, enviar al grupo y marcar/desmarcar POR FECHA. */
+    function dayModal(fechaDia, d) {
       const tl = d.timeline;
+      const venc = tl.venc, hoy = (tl.now||'').slice(0,10), dia1 = venc.slice(0,7)+'-01';
+      const rec = (tl.schedule||[]).find((s)=>s.fecha===fechaDia) || null;
+      const sentEv = (tl.sends||[]).find((x)=>String(x.fecha).slice(0,10)===fechaDia) || null;
       const secuencia = (d.taller.mensajes && d.taller.mensajes.secuencia) || [];
-      const venc = tl.venc, hoy = (tl.now||'').slice(0,10);
+      const tpls = secuencia.filter((t)=>!/atraso/i.test(t.momento));   // solo recordatorios de grupo
       const mesLabel = (d.periodos.find((p)=>p.periodo===d.periodo)||{}).periodoLabel || '';
       const link = location.origin + '/animakids/pagos';
       const dias = diffDaysJS(venc, hoy);
       const vars = { taller:d.taller.nombre, mes:mesLabel, fecha:fecha(venc), link, cuenta:cuentaPhraseJS(dias), dias };
-      const shortName = (m)=>{ const t=(m||'').toLowerCase(); if(/anticipad/.test(t))return 'Anticipado'; if(/inicio|d[ií]a\s*1/.test(t))return 'Día 1'; if(/vence|vencimiento/.test(t))return 'Vence'; if(/d[ií]a\s*3|mitad/.test(t))return 'Día 3'; if(/antes|por\s*vencer/.test(t))return 'Por vencer'; return m; };
+      const T=(y)=>Date.parse(y+'T12:00:00Z');
+      const lab=(f)=>{ const n=Math.round((T(f)-T(dia1))/864e5); if(f<dia1)return n+'d'; if(f<=venc)return (n+1)+'d'; return '+'+Math.round((T(f)-T(venc))/864e5)+'d'; };
+      const titulo = rec ? shortName(rec.momento) : ('Recordatorio · día '+lab(fechaDia));
 
-      if(s.estado==='enviado'){
-        const msg = s.actualMensaje || s.mensaje || '';
-        modal(`<h2>${esc(s.momento)}</h2>
-          <p class="sub" style="margin-top:2px">✓ Marcado como enviado el ${fecha(s.enviadoAt)}</p>
+      if(sentEv){
+        const msg = sentEv.mensaje || '';
+        modal(`<h2>${esc(titulo)}</h2>
+          <p class="sub" style="margin-top:2px">✓ Enviado el ${fecha(sentEv.enviadoAt)} · para el ${fecha(fechaDia)}</p>
           <label>Mensaje enviado</label>
           <textarea rows="4" readonly>${esc(msg)}</textarea>
           <p class="err" id="pinErr"></p>
@@ -550,22 +578,27 @@
         $('pinCopy').onclick = async()=>{ try{ await navigator.clipboard.writeText(msg); $('pinCopy').textContent='¡Copiado!'; }catch{} };
         $('pinUnmark').onclick = async()=>{
           $('pinUnmark').disabled=true; $('pinUnmark').textContent='Quitando…';
-          const r = await post('/api/pagos/admin/envio',{ op:'unlog', taller:d.taller.id, periodo:d.periodo, hito:s.i });
+          const r = await post('/api/pagos/admin/envio',{ op:'unlog', taller:d.taller.id, periodo:d.periodo, fecha:fechaDia });
           if(r.ok){ closeModal(); renderTaller(); } else { $('pinErr').textContent='Error'; $('pinUnmark').disabled=false; $('pinUnmark').textContent='Reintentar'; }
         };
         return;
       }
 
-      let selIdx = s.i<secuencia.length ? s.i : 0;
-      const estadoTxt = s.estado==='listo' ? `🟢 En fecha (recomendado el ${fecha(s.fecha)})`
-        : s.estado==='vencido' ? `⚠️ La fecha recomendada (${fecha(s.fecha)}) ya pasó · envíalo igual o usa el envío individual`
-        : `🕓 Agendado para el ${fecha(s.fecha)} · puedes enviarlo igual`;
-      const segBtns = secuencia.map((t,idx)=>`<button data-t="${idx}" class="${idx===selIdx?'on':''}">${idx+1}. ${esc(shortName(t.momento))}<span class="ds">${esc(t.momento)}</span></button>`).join('');
-      modal(`<h2>${esc(s.momento)}</h2>
+      const estadoTxt = rec
+        ? (rec.estado==='omitido' ? `⚠️ La fecha recomendada (${fecha(fechaDia)}) ya pasó · puedes enviarlo igual`
+           : rec.estado==='hoy' ? `🟢 Recomendado para HOY (${fecha(fechaDia)})`
+           : `🕓 Recomendado para el ${fecha(fechaDia)} · puedes enviarlo igual`)
+        : `✏️ Día ${lab(fechaDia)} (${fecha(fechaDia)}) · mensaje personalizado`;
+      const defIdx = rec ? Math.max(0, tpls.findIndex((t)=>t.momento===rec.momento)) : -1;
+      const opts = tpls.map((t,i)=>`<option value="${i}" ${i===defIdx?'selected':''}>${i+1}. ${esc(shortName(t.momento))}</option>`).join('')
+        + `<option value="custom" ${defIdx<0?'selected':''}>✏️ Mensaje personalizado</option>`;
+
+      modal(`<h2>${esc(titulo)}</h2>
         <p class="sub" style="margin-top:2px">${estadoTxt}</p>
-        <label>Mensaje a enviar — elige la plantilla</label>
-        <div class="tplseg" id="tplseg">${segBtns}</div>
-        <textarea id="pinMsg" rows="4" readonly></textarea>
+        <label>Plantilla del mensaje</label>
+        <select id="tplSel" class="sel">${opts}</select>
+        <label style="margin-top:10px">Mensaje a enviar <span class="muted">(editable)</span></label>
+        <textarea id="pinMsg" rows="5"></textarea>
         <p class="sub" style="margin-top:6px">El texto se adapta a hoy (ej. “${esc(String(vars.cuenta).toLowerCase())}”). El link va sin RUT. Edita las plantillas en “Editar taller → Mensajes y WhatsApp”.</p>
         <p class="err" id="pinErr"></p>
         <div class="acts" style="margin-top:10px">
@@ -573,17 +606,19 @@
           ${d.waGrupo?`<a href="${esc(d.waGrupo)}" target="_blank" rel="noopener"><button class="sm ghost">Abrir grupo</button></a>`:''}
           <button class="sm ghost" id="pinCopy">Copiar</button>
         </div>`, true);
-      const curMsg = ()=>fillTpl((secuencia[selIdx]||{}).texto||'', vars);
-      const upd = ()=>{ $('pinMsg').value=curMsg(); document.querySelectorAll('#tplseg button').forEach((b)=>b.classList.toggle('on', Number(b.dataset.t)===selIdx)); };
-      document.querySelectorAll('#tplseg button').forEach((b)=>b.onclick=()=>{ selIdx=Number(b.dataset.t); upd(); });
-      upd();
+
+      const fillFromSel = ()=>{ const v=$('tplSel').value; if(v==='custom') return; const t=tpls[Number(v)]; if(t) $('pinMsg').value=fillTpl(t.texto||'', vars); };
+      if(defIdx>=0) fillFromSel();
+      $('tplSel').onchange = fillFromSel;
+      const curMsg = ()=>$('pinMsg').value;
       $('pinCopy').onclick = async()=>{ try{ await navigator.clipboard.writeText(curMsg()); $('pinCopy').textContent='¡Copiado!'; setTimeout(()=>{ if($('pinCopy')) $('pinCopy').textContent='Copiar'; },1400);}catch{} };
       $('pinSend').onclick = async()=>{
-        const msg = curMsg();
+        const msg = curMsg().trim();
+        if(!msg){ $('pinErr').textContent='Escribe un mensaje antes de enviar.'; return; }
         if(d.waGrupo) window.open(d.waGrupo,'_blank','noopener');
         try{ await navigator.clipboard.writeText(msg); }catch{}
         $('pinSend').disabled=true; $('pinSend').textContent='Registrando…';
-        const r = await post('/api/pagos/admin/envio',{ op:'log', taller:d.taller.id, periodo:d.periodo, tipo:'grupo', hito:s.i, mensaje:msg });
+        const r = await post('/api/pagos/admin/envio',{ op:'log', taller:d.taller.id, periodo:d.periodo, tipo:'grupo', fecha:fechaDia, mensaje:msg });
         if(r.ok){ closeModal(); renderTaller(); }
         else { $('pinErr').textContent=(await r.json().catch(()=>({}))).error||'Error'; $('pinSend').disabled=false; $('pinSend').textContent='Reintentar'; }
       };

@@ -30,9 +30,10 @@ export async function onRequest({ request, env }) {
   const taller = await getTaller(db, tallerId);
   if (!taller) return json({ error: 'Taller no encontrado.' }, 404);
 
-  // hito: índice del recordatorio (0..n). Marca/desmarca independiente por hito.
-  const hito = Number.isInteger(body?.hito) ? body.hito : (body?.hito != null ? parseInt(body.hito, 10) : null);
-  const eid = (hito != null && hito >= 0) ? `${tallerId}:${periodo}:h${hito}` : `${tallerId}:${periodo}:${Date.now()}`;
+  // fecha (YYYY-MM-DD): el DÍA al que corresponde el envío. Marca/desmarca por día,
+  // así se puede enviar/registrar un recordatorio en cualquier día del rango.
+  const fechaKey = (typeof body?.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.fecha)) ? body.fecha : null;
+  const eid = fechaKey ? `${tallerId}:${periodo}:${fechaKey}` : `${tallerId}:${periodo}:${Date.now()}`;
 
   if (op === 'log') {
     const tipo = body?.tipo === 'personal' ? 'personal' : 'grupo';
@@ -42,7 +43,7 @@ export async function onRequest({ request, env }) {
     const total = snap?.total || 0;
     const pagados = snap?.pagados || 0;
     const now = new Date().toISOString();
-    // INSERT OR REPLACE: re-marcar el mismo hito actualiza su registro (no duplica).
+    // INSERT OR REPLACE: re-marcar el mismo día actualiza su registro (no duplica).
     await db.prepare(
       'INSERT OR REPLACE INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)'
     ).bind(eid, tallerId, periodo, tipo, body?.mensaje ? String(body.mensaje).slice(0, 2000) : null, pagados, total, now).run();
@@ -50,7 +51,7 @@ export async function onRequest({ request, env }) {
   }
 
   if (op === 'unlog') {
-    if (hito == null || hito < 0) return json({ error: 'Falta el hito a desmarcar.' }, 400);
+    if (!fechaKey) return json({ error: 'Falta la fecha a desmarcar.' }, 400);
     await db.prepare('DELETE FROM envios WHERE id = ?').bind(eid).run();
     return json({ ok: true });
   }

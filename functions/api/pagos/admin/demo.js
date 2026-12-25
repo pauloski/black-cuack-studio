@@ -51,6 +51,8 @@ export async function onRequest({ request, env }) {
   }
   // Asegura el link de grupo aunque los talleres ya existieran de una carga previa.
   await db.prepare('UPDATE talleres SET wa_grupo = ? WHERE id IN (?, ?) AND (wa_grupo IS NULL OR wa_grupo = "")').bind(WA_GRUPO_DEMO, tallerId, cursoId).run();
+  // Resetea mensajes a NULL para que los talleres demo usen SIEMPRE las plantillas por defecto actuales.
+  await db.prepare('UPDATE talleres SET mensajes = NULL WHERE id IN (?, ?)').bind(tallerId, cursoId).run();
 
   // 1) Apoderados globales + hijos.
   for (const [nombre, user, tel, body, hijos] of NOMBRES) {
@@ -108,19 +110,19 @@ export async function onRequest({ request, env }) {
   }
   if (upd.length) await db.batch(upd);
 
-  // 5) Trazabilidad de envíos por HITO (id :h<hito>): Oct 1 recordatorio (inicio),
-  //    Nov 2 (inicio + por vencer), Dic 2 (inicio + día de vencimiento).
+  // 5) Trazabilidad de envíos por DÍA (id :<fecha>): Oct 1 recordatorio (inicio),
+  //    Nov 2 (inicio + día 3), Dic 2 (inicio + día de vencimiento).
   await db.prepare('DELETE FROM envios WHERE taller_id = ?').bind(cursoId).run();
-  const mkEnv = (per, hito, at, np, nt, msg) =>
+  const mkEnv = (per, fechaDia, at, np, nt, msg) =>
     db.prepare('INSERT INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)')
-      .bind(`${cursoId}:${per}:h${hito}`, cursoId, per, 'grupo', msg, np, nt, at);
-  // hitos: 0=anticipado, 1=inicio(día1), 2=día3, 3=vencimiento(día5).
+      .bind(`${cursoId}:${per}:${fechaDia}`, cursoId, per, 'grupo', msg, np, nt, at);
+  // Se registran por DÍA (id :<fecha>): inicio (día 1), día 3 y vencimiento (día 5).
   await db.batch([
-    mkEnv('2026-10', 1, '2026-10-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de octubre (demo).'),
-    mkEnv('2026-11', 1, '2026-11-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de noviembre (demo).'),
-    mkEnv('2026-11', 2, '2026-11-03T13:00:00.000Z', 2, 6, 'Hola familias, quedan 2 días para el vencimiento (demo).'),
-    mkEnv('2026-12', 1, '2026-12-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de diciembre (demo).'),
-    mkEnv('2026-12', 3, '2026-12-05T13:00:00.000Z', 0, 6, 'Hola familias 👋 Hoy vence diciembre (demo).'),
+    mkEnv('2026-10', '2026-10-01', '2026-10-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de octubre (demo).'),
+    mkEnv('2026-11', '2026-11-01', '2026-11-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de noviembre (demo).'),
+    mkEnv('2026-11', '2026-11-03', '2026-11-03T13:00:00.000Z', 2, 6, 'Hola familias, quedan 2 días para el vencimiento (demo).'),
+    mkEnv('2026-12', '2026-12-01', '2026-12-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de diciembre (demo).'),
+    mkEnv('2026-12', '2026-12-05', '2026-12-05T13:00:00.000Z', 0, 6, 'Hola familias 👋 Hoy vence diciembre (demo).'),
   ]);
 
   return json({ ok: true, talleres: [tallerId, cursoId], apoderados: NOMBRES.length });

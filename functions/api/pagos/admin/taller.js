@@ -21,7 +21,7 @@ import {
 const DAY = 86400000;
 const diffDias = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / DAY);
 const toDMY = (ymd) => { const [y, m, d] = String(ymd || '').split('-'); return d ? `${d}-${m}-${y}` : (ymd || ''); };
-const hitoFromId = (id) => { const m = String(id || '').match(/:h(\d+)$/); return m ? Number(m[1]) : null; };
+const fechaFromId = (id) => { const m = String(id || '').match(/:(\d{4}-\d{2}-\d{2})$/); return m ? m[1] : null; };
 
 const validRange = (a, b) => PERIODO_RE.test(a) && PERIODO_RE.test(b) && periodRange(a, b).length > 0;
 const clampDia = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(Math.max(n, 1), 28) : 5; };
@@ -216,7 +216,7 @@ async function tallerDetail(db, env, url, id) {
     };
     grupoMensaje = renderPlantilla(msgs.grupo, { taller: taller.nombre, mes: mesLabelPer, fecha: fechaVenc, link: portalBase });
     const ev = (await db.prepare('SELECT id, enviado_at, tipo, mensaje, n_pagados, n_total FROM envios WHERE taller_id = ? AND periodo = ? ORDER BY enviado_at ASC').bind(id, periodo).all()).results || [];
-    envios = ev.map((e) => ({ ...e, hito: hitoFromId(e.id), pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 }));
+    envios = ev.map((e) => ({ ...e, fecha: fechaFromId(e.id), pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 }));
   }
 
   // ---- Histórico por mes (comportamiento de cobranza) + línea de tiempo del mes ----
@@ -261,17 +261,17 @@ async function tallerDetail(db, env, url, id) {
     const diasVenc = diffDias(fechaVenc, hoyYMD);
     const cuenta = cuentaPhrase(diasVenc);
     const fechaDMY = toDMY(fechaVenc);
-    // Cada hito = un recordatorio al grupo con SU propio mensaje. Se marcan/desmarcan
-    // de forma INDEPENDIENTE (sin orden): un envío referencia su hito por el id (:h<i>).
-    const byHito = {}; for (const e of envios) if (e.hito != null) byHito[e.hito] = e;
+    // Envíos registrados por DÍA (id :<fecha>) → se puede enviar cualquier día del rango.
+    const byDate = {}; for (const e of envios) if (e.fecha) byDate[e.fecha] = e;
     const schedule = reminderSchedule(periodo, dia, msgs.secuencia).map((s, i) => {
       const mensaje = renderPlantilla((msgs.secuencia[i] || {}).texto || '', { taller: taller.nombre, mes: mesLabelPer, fecha: fechaDMY, link: portalBase, cuenta, dias: diasVenc });
-      const ev = byHito[i] || null;
+      const ev = byDate[s.fecha] || null;
       let estado;
       if (ev) estado = 'enviado';
       else if (completo) estado = 'completo';
-      else if (hoyYMD > fechaVenc) estado = 'vencido';   // pasó el plazo: ya no es envío de grupo
-      else estado = (hoyYMD >= s.fecha) ? 'listo' : 'espera';
+      else if (hoyYMD > s.fecha) estado = 'omitido';     // pasó su día recomendado sin enviar
+      else if (hoyYMD === s.fecha) estado = 'hoy';
+      else estado = 'futuro';
       return {
         ...s, i, estado, mensaje,
         enviado: !!ev,
@@ -279,6 +279,8 @@ async function tallerDetail(db, env, url, id) {
         actualMensaje: ev ? (ev.mensaje || null) : null,
       };
     });
+    // Todos los envíos del mes (cualquier día), para pintar marcas en el riel.
+    const sends = envios.filter((e) => e.fecha).map((e) => ({ fecha: e.fecha, enviadoAt: e.enviado_at, mensaje: e.mensaje || null }));
     // Pendientes del mes con link directo (para envío 1:1 tras el plazo).
     const pres = (await db.prepare(
       `SELECT c.id, c.apoderado_id, c.monto, c.estado, a.nombre apoderado, a.email, a.telefono, a.rut
@@ -306,7 +308,7 @@ async function tallerDetail(db, env, url, id) {
       completadoAt: completo ? a.ultimoPago : null,
       diasCompletar: completo && a.ultimoPago ? diffDias(a.ultimoPago.slice(0, 10), fechaVenc) : null,
       pagos: a.pagos.slice().sort(),
-      schedule, pendientes,
+      schedule, pendientes, sends,
     };
   }
 
