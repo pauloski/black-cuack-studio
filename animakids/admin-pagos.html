@@ -84,13 +84,19 @@
     .pbar { background:var(--card2); border:1px solid var(--line); border-radius:999px; height:16px; overflow:hidden; }
     .pbar > i { display:block; height:100%; background:linear-gradient(90deg,#34d399,#10b981); transition:width .3s; }
     .pbar-l { display:flex; justify-content:space-between; gap:10px; margin-top:7px; font-size:13px; }
-    /* Riel de recordatorios (línea de tiempo del mes) */
-    .rail { position:relative; height:92px; margin:22px 10px 2px; }
-    .rail .line { position:absolute; left:0; right:0; top:30px; height:3px; background:var(--line); border-radius:2px; }
-    .rail .today { position:absolute; top:8px; bottom:26px; width:2px; background:var(--accent); border-radius:2px; }
-    .rail .today span { position:absolute; top:-15px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--accent); white-space:nowrap; font-weight:700; }
-    .rail .over { position:absolute; right:-6px; top:4px; font-size:10px; color:var(--bad); font-weight:700; }
-    .pin2 { position:absolute; top:19px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; background:none; border:0; padding:0; width:auto; cursor:pointer; }
+    /* Riel del mes con zonas de color (anticipado / en fecha / fuera de plazo) */
+    .rail2 { position:relative; height:110px; margin:14px 10px 2px; }
+    .rail2 .zones { position:absolute; left:0; right:0; top:46px; height:12px; border-radius:6px; overflow:hidden; background:var(--card2); }
+    .rail2 .z { position:absolute; top:0; height:100%; }
+    .rail2 .z-ant { background:rgba(52,211,153,.42); }
+    .rail2 .z-fecha { background:rgba(251,191,36,.42); }
+    .rail2 .z-fuera { background:rgba(248,113,113,.42); }
+    .rail2 .zlab { position:absolute; top:26px; transform:translateX(-50%); font-size:10px; font-weight:700; white-space:nowrap; }
+    .rail2 .today { position:absolute; top:36px; height:34px; width:2px; background:var(--accent); border-radius:2px; z-index:3; }
+    .rail2 .today span { position:absolute; top:-15px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--accent); white-space:nowrap; font-weight:700; }
+    .rail2 .donef { position:absolute; top:30px; transform:translateX(-50%); font-size:15px; z-index:4; }
+    .rail2 .pin2 { top:40px; }
+    .pin2 { position:absolute; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; background:none; border:0; padding:0; width:auto; cursor:pointer; z-index:2; }
     .pin2 .dot { width:24px; height:24px; border-radius:50%; border:2px solid var(--muted); background:var(--card); display:grid; place-items:center; font-size:12px; font-weight:800; color:var(--muted); transition:transform .12s; }
     .pin2:hover .dot { transform:scale(1.12); }
     .pin2.enviado .dot { border-color:var(--ok); background:var(--ok); color:#06331a; }
@@ -163,8 +169,9 @@
       grupo:'Hola familias 👋 Este mes corresponde el pago de la mensualidad de {{taller}} ({{mes}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!',
       personal:'Hola {{nombre}} 👋 Tu cuota de {{mes}} de {{taller}} está pendiente. Puedes regularizarla aquí (tu RUT ya viene cargado): {{link}}',
       secuencia:[
-        {momento:'Inicio de mes',texto:'Hola familias 👋 Les recordamos el pago de la mensualidad de {{mes}} del {{taller}}. Pueden pagarla fácil con su RUT aquí: {{link}} 💡 Pueden guardar este link para pagar los próximos meses o adelantar cuotas. ¡Gracias!'},
-        {momento:'Por vencer',texto:'Hola familias 👋 {{cuenta}} para el vencimiento de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagar con su RUT aquí: {{link}}'},
+        {momento:'Pago anticipado',texto:'Hola familias 👋 Ya pueden adelantar el pago de la mensualidad de {{mes}} del {{taller}}. Si quieren dejarlo listo, paguen con su RUT aquí: {{link}} 💡 Guarden el link para pagar los próximos meses o adelantar cuotas cuando quieran.'},
+        {momento:'Inicio de mes',texto:'Hola familias 👋 Les recordamos el pago de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!'},
+        {momento:'Día 3',texto:'Hola familias 👋 {{cuenta}} para el vencimiento de la mensualidad de {{mes}} del {{taller}}. Pueden pagar con su RUT aquí: {{link}}'},
         {momento:'Día de vencimiento',texto:'Hola familias 👋 Hoy vence la mensualidad de {{mes}} del {{taller}}. Es el último día para pagar sin atraso: {{link}}'},
       ],
     }; }
@@ -452,15 +459,19 @@
         ${pendPanel}`;
     }
 
-    /* Riel del mes: día 1 → vencimiento, con los recordatorios como puntos clicables. */
+    /* Riel del mes con 3 zonas de color: anticipado (día1−3 → día1), en fecha
+       (día1 → vencimiento) y fuera de plazo (vencimiento → +3). Los 4 recordatorios
+       son puntos clicables; marca de bandera cuando se completa el pago. */
     function railHtml(tl) {
       const DO=(s)=>String(s||'').slice(0,10);
       const T=(ymd)=>Date.parse(ymd+'T12:00:00Z');
-      const venc=tl.venc, hoy=DO(tl.now), start=venc.slice(0,7)+'-01';
-      const end = hoy>venc ? hoy : venc;
-      const eT = Math.max(T(end), T(start)+86400000);
-      const pos=(ymd)=>Math.max(0,Math.min(100,(T(ymd)-T(start))/(eT-T(start))*100));
-      const shortMom=(s)=>{ const t=(s.momento||'').toLowerCase(); if(/inicio|principio|d[ií]a\s*1/.test(t))return 'Inicio'; if(/vence|vencimiento|l[ií]mite/.test(t))return 'Vence'; if(/antes|por\s*vencer|pr[oó]xim/.test(t))return 'Por vencer'; if(/atraso|vencid/.test(t))return '+'+s.offset+'d'; return s.momento; };
+      const addD=(ymd,n)=>new Date(T(ymd)+n*86400000).toISOString().slice(0,10);
+      const venc=tl.venc, hoy=DO(tl.now), dia1=venc.slice(0,7)+'-01';
+      const start=addD(dia1,-3), end=addD(venc,3);
+      const span=Math.max(1, T(end)-T(start)), PAD=4;
+      const pos=(ymd)=>PAD+Math.max(0,Math.min(1,(T(ymd)-T(start))/span))*(100-2*PAD);
+      const pS=pos(start), pD1=pos(dia1), pV=pos(venc), pE=pos(end);
+      const shortMom=(s)=>{ const t=(s.momento||'').toLowerCase(); if(/anticipad/.test(t))return 'Anticipado'; if(/inicio|principio|d[ií]a\s*1/.test(t))return 'Día 1'; if(/vence|vencimiento|l[ií]mite/.test(t))return 'Vence'; if(/d[ií]a\s*3|mitad|tercer/.test(t))return 'Día 3'; if(/antes|por\s*vencer|pr[oó]xim/.test(t))return 'Por vencer'; if(/atraso|vencid/.test(t))return '+'+s.offset+'d'; return s.momento; };
       const pins=(tl.schedule||[]).map((s)=>{
         const cls = s.estado==='enviado'?'enviado':s.estado==='listo'?'listo':'';
         const ic = s.estado==='enviado'?'✓':(s.i+1);
@@ -470,8 +481,18 @@
         </button>`;
       }).join('');
       const today = (hoy>=start && hoy<=end) ? `<div class="today" style="left:${pos(hoy).toFixed(2)}%"><span>Hoy</span></div>` : '';
-      const over = (hoy>venc) ? '<div class="over">fuera de plazo</div>' : '';
-      return `<div class="rail"><div class="line"></div>${pins}${today}${over}</div>`;
+      const comp = (tl.completo && tl.completadoAt) ? `<div class="donef" style="left:${pos(DO(tl.completadoAt)).toFixed(2)}%" title="Pago completo · ${esc(fecha(tl.completadoAt))}">🏁</div>` : '';
+      return `<div class="rail2">
+        <div class="zones">
+          <div class="z z-ant" style="left:${pS.toFixed(2)}%;width:${(pD1-pS).toFixed(2)}%"></div>
+          <div class="z z-fecha" style="left:${pD1.toFixed(2)}%;width:${(pV-pD1).toFixed(2)}%"></div>
+          <div class="z z-fuera" style="left:${pV.toFixed(2)}%;width:${(pE-pV).toFixed(2)}%"></div>
+        </div>
+        <div class="zlab" style="left:${((pS+pD1)/2).toFixed(2)}%;color:var(--ok)">Anticipado</div>
+        <div class="zlab" style="left:${((pD1+pV)/2).toFixed(2)}%;color:var(--warn)">En fecha</div>
+        <div class="zlab" style="left:${((pV+pE)/2).toFixed(2)}%;color:var(--bad)">Fuera de plazo</div>
+        ${pins}${today}${comp}
+      </div>`;
     }
 
     /* Alerta que recomienda la próxima acción. */
@@ -513,7 +534,7 @@
       const link = location.origin + '/animakids/pagos';
       const dias = diffDaysJS(venc, hoy);
       const vars = { taller:d.taller.nombre, mes:mesLabel, fecha:fecha(venc), link, cuenta:cuentaPhraseJS(dias), dias };
-      const shortName = (m)=>{ const t=(m||'').toLowerCase(); if(/inicio|d[ií]a\s*1/.test(t))return 'Inicio'; if(/vence|vencimiento/.test(t))return 'Vence'; if(/antes|por\s*vencer/.test(t))return 'Por vencer'; return m; };
+      const shortName = (m)=>{ const t=(m||'').toLowerCase(); if(/anticipad/.test(t))return 'Anticipado'; if(/inicio|d[ií]a\s*1/.test(t))return 'Día 1'; if(/vence|vencimiento/.test(t))return 'Vence'; if(/d[ií]a\s*3|mitad/.test(t))return 'Día 3'; if(/antes|por\s*vencer/.test(t))return 'Por vencer'; return m; };
 
       if(s.estado==='enviado'){
         const msg = s.actualMensaje || s.mensaje || '';

@@ -114,12 +114,13 @@ export async function onRequest({ request, env }) {
   const mkEnv = (per, hito, at, np, nt, msg) =>
     db.prepare('INSERT INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)')
       .bind(`${cursoId}:${per}:h${hito}`, cursoId, per, 'grupo', msg, np, nt, at);
+  // hitos: 0=anticipado, 1=inicio(día1), 2=día3, 3=vencimiento(día5).
   await db.batch([
-    mkEnv('2026-10', 0, '2026-10-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de octubre (demo).'),
-    mkEnv('2026-11', 0, '2026-11-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de noviembre (demo).'),
-    mkEnv('2026-11', 1, '2026-11-03T13:00:00.000Z', 2, 6, 'Hola familias, quedan 2 días para el vencimiento (demo).'),
-    mkEnv('2026-12', 0, '2026-12-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de diciembre (demo).'),
-    mkEnv('2026-12', 2, '2026-12-05T13:00:00.000Z', 0, 6, 'Hola familias 👋 Hoy vence diciembre (demo).'),
+    mkEnv('2026-10', 1, '2026-10-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de octubre (demo).'),
+    mkEnv('2026-11', 1, '2026-11-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de noviembre (demo).'),
+    mkEnv('2026-11', 2, '2026-11-03T13:00:00.000Z', 2, 6, 'Hola familias, quedan 2 días para el vencimiento (demo).'),
+    mkEnv('2026-12', 1, '2026-12-01T13:00:00.000Z', 0, 6, 'Hola familias 👋 Inicio de diciembre (demo).'),
+    mkEnv('2026-12', 3, '2026-12-05T13:00:00.000Z', 0, 6, 'Hola familias 👋 Hoy vence diciembre (demo).'),
   ]);
 
   return json({ ok: true, talleres: [tallerId, cursoId], apoderados: NOMBRES.length });

@@ -179,24 +179,30 @@ export function momentoOffset(momento, idx = 0) {
   if (/l[ií]mite|pago|vence|hoy/.test(s)) return 0;
   return [-3, 0, 0, 1, 4][idx] ?? 0;
 }
-/* Fecha concreta de un hito. Soporta "inicio de mes" (día 1), "X días antes"
-   (D-X), vencimiento (D) y "X días de atraso" (D+X, por compatibilidad). */
+/* Fecha concreta (YYYY-MM-DD) de un hito. Modelo recomendado (4 hitos):
+   pago anticipado (día 1 − 3), inicio de mes (día 1), día 3, día de vencimiento (D).
+   También soporta "X días antes" (D−X) y "X días de atraso" (D+X, compat). */
 export function hitoDate(periodo, venc, momento, idx = 0) {
   const s = String(momento || '').toLowerCase();
   const num = (s.match(/(\d+)/) || [])[1];
-  if (/inicio|principio|comienzo|d[ií]a\s*1\b|\b1\s*de/.test(s)) return { offset: null, fecha: `${periodo}-01` };
-  if (/(atraso|vencid|despu[eé]s)/.test(s) && num) return { offset: +num, fecha: addDaysISO(venc, +num) };
-  if (/(antes|por\s*vencer|pr[oó]xim)/.test(s)) { const n = num ? +num : 2; return { offset: -n, fecha: addDaysISO(venc, -n) }; }
-  if (/(vence|vencimiento|l[ií]mite|pago|hoy)/.test(s)) return { offset: 0, fecha: venc };
-  const def = [null, -2, 0][idx];
-  return def === null ? { offset: null, fecha: `${periodo}-01` } : { offset: def, fecha: addDaysISO(venc, def) };
+  const dia1 = `${periodo}-01`;
+  const mid = () => (`${periodo}-03` < venc ? `${periodo}-03` : addDaysISO(venc, -2));
+  if (/anticipad/.test(s)) return addDaysISO(dia1, -3);
+  if (/inicio|principio|comienzo|primer\s*d[ií]a|d[ií]a\s*1\b/.test(s)) return dia1;
+  if (/(atraso|vencid|despu[eé]s)/.test(s) && num) return addDaysISO(venc, +num);
+  if (/(vence|vencimiento|l[ií]mite|pago|hoy)/.test(s)) return venc;
+  if (/d[ií]a\s*3|mitad|tercer/.test(s)) return mid();
+  if (/(antes|por\s*vencer|pr[oó]xim)/.test(s)) { const n = num ? +num : 2; return addDaysISO(venc, -n); }
+  return [addDaysISO(dia1, -3), dia1, mid(), venc][idx] || dia1;
 }
-/* Agenda concreta de recordatorios para un periodo: cada momento → fecha real. */
+/* Agenda concreta de recordatorios para un periodo: cada momento → fecha real.
+   offset = días relativos al vencimiento (solo para etiquetas). */
 export function reminderSchedule(periodo, diaVenc, secuencia) {
   const venc = vencimientoISO(periodo, diaVenc);
   const seq = Array.isArray(secuencia) && secuencia.length ? secuencia : mensajesDefault().secuencia;
   return seq.map((s, i) => {
-    const { offset, fecha } = hitoDate(periodo, venc, s.momento, i);
+    const fecha = hitoDate(periodo, venc, s.momento, i);
+    const offset = Math.round((Date.parse(fecha + 'T12:00:00Z') - Date.parse(venc + 'T12:00:00Z')) / 86400000);
     return { momento: s.momento, offset, fecha };
   });
 }
@@ -218,8 +224,9 @@ export function mensajesDefault() {
     grupo: 'Hola familias 👋 Este mes corresponde el pago de la mensualidad de {{taller}} ({{mes}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!',
     personal: 'Hola {{nombre}} 👋 Tu cuota de {{mes}} de {{taller}} está pendiente. Puedes regularizarla aquí (tu RUT ya viene cargado): {{link}}',
     secuencia: [
-      { momento: 'Inicio de mes', texto: 'Hola familias 👋 Les recordamos el pago de la mensualidad de {{mes}} del {{taller}}. Pueden pagarla fácil con su RUT aquí: {{link}} 💡 Pueden guardar este link para pagar los próximos meses o adelantar cuotas. ¡Gracias!' },
-      { momento: 'Por vencer', texto: 'Hola familias 👋 {{cuenta}} para el vencimiento de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagar con su RUT aquí: {{link}}' },
+      { momento: 'Pago anticipado', texto: 'Hola familias 👋 Ya pueden adelantar el pago de la mensualidad de {{mes}} del {{taller}}. Si quieren dejarlo listo, paguen con su RUT aquí: {{link}} 💡 Guarden el link para pagar los próximos meses o adelantar cuotas cuando quieran.' },
+      { momento: 'Inicio de mes', texto: 'Hola familias 👋 Les recordamos el pago de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!' },
+      { momento: 'Día 3', texto: 'Hola familias 👋 {{cuenta}} para el vencimiento de la mensualidad de {{mes}} del {{taller}}. Pueden pagar con su RUT aquí: {{link}}' },
       { momento: 'Día de vencimiento', texto: 'Hola familias 👋 Hoy vence la mensualidad de {{mes}} del {{taller}}. Es el último día para pagar sin atraso: {{link}}' },
     ],
   };
