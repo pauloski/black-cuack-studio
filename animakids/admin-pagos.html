@@ -7,8 +7,8 @@
   <title>Talleres · Panel interno</title>
   <style>
     :root {
-      --bg:#0f1117; --card:#171a23; --card2:#10131b; --line:#272b38; --fg:#f3f4f6; --muted:#9aa3b2;
-      --brand:#ffcc3f; --brand-ink:#2a2300; --ok:#34d399; --warn:#fbbf24; --orange:#fb923c; --bad:#f87171; --accent:#60a5fa;
+      --bg:#f4f5f7; --card:#ffffff; --card2:#eef0f4; --line:#e3e6ec; --fg:#1b1f2a; --muted:#64708a;
+      --brand:#ffcc3f; --brand-ink:#2a2300; --ok:#0a9d62; --warn:#b45309; --orange:#ea580c; --bad:#dc2626; --accent:#2563eb;
     }
     * { box-sizing:border-box; }
     body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
@@ -45,11 +45,11 @@
     tr:last-child td { border-bottom:0; }
     .pill { display:inline-block; font-size:11px; font-weight:800; padding:2px 9px; border-radius:999px; white-space:nowrap; }
     .pill.ok { background:rgba(52,211,153,.16); color:var(--ok); }
-    .pill.pend { background:rgba(148,163,184,.18); color:#cbd5e1; }
+    .pill.pend { background:rgba(148,163,184,.18); color:#475467; }
     .pill.warn { background:rgba(251,191,36,.18); color:var(--warn); }
     .pill.orange { background:rgba(251,146,60,.2); color:var(--orange); }
     .pill.over { background:rgba(248,113,113,.18); color:var(--bad); }
-    .pill.pause { background:rgba(148,163,184,.18); color:#cbd5e1; }
+    .pill.pause { background:rgba(148,163,184,.18); color:#475467; }
     .pill.beca { background:rgba(96,165,250,.18); color:var(--accent); }
     .pill.desc { background:rgba(251,191,36,.14); color:var(--warn); }
     .chip { display:inline-block; font-size:11px; padding:1px 8px; border-radius:999px; background:var(--card2); border:1px solid var(--line); color:var(--muted); margin:1px 2px; }
@@ -87,13 +87,13 @@
     /* Sub-tabs dentro de la página de taller */
     .subtabs { display:flex; gap:4px; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:4px; margin:20px 0 18px; width:max-content; max-width:100%; }
     .subtabs button { background:transparent; color:var(--muted); border-radius:9px; font-weight:700; padding:9px 18px; }
-    .subtabs button.on { background:var(--card); color:var(--fg); box-shadow:0 1px 2px rgba(0,0,0,.3); }
+    .subtabs button.on { background:var(--card); color:var(--fg); box-shadow:0 1px 2px rgba(0,0,0,.1); }
     /* Alerta / recomendación de acción */
     .alert { display:flex; gap:10px; align-items:center; padding:11px 14px; border-radius:12px; margin-bottom:14px; font-size:13.5px; line-height:1.4; }
     .alert .cta { margin-left:auto; flex:0 0 auto; }
     .alert.act { background:rgba(255,204,63,.1); border:1px solid rgba(255,204,63,.4); }
-    .alert.ok { background:rgba(52,211,153,.1); border:1px solid rgba(52,211,153,.35); color:#bbf7d0; }
-    .alert.over { background:rgba(248,113,113,.1); border:1px solid rgba(248,113,113,.35); color:#fecaca; }
+    .alert.ok { background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.4); color:#065f46; }
+    .alert.over { background:rgba(248,113,113,.12); border:1px solid rgba(248,113,113,.4); color:#991b1b; }
     /* Barra de progreso de pago */
     .pbar { background:var(--card2); border:1px solid var(--line); border-radius:999px; height:16px; overflow:hidden; }
     .pbar > i { display:block; height:100%; background:linear-gradient(90deg,#34d399,#10b981); transition:width .3s; }
@@ -115,15 +115,15 @@
     .rail2 .dtick.clk { cursor:pointer; }
     .rail2 .mbox { height:24px; display:grid; place-items:center; }
     .rail2 .mk { display:grid; place-items:center; }
-    .rail2 .mk-tick { width:7px; height:7px; border-radius:50%; background:#2a3140; border:1px solid #3a4150; }
-    .rail2 .dtick.clk .mk-tick.on { background:#4b5563; border-color:#6b7280; }
+    .rail2 .mk-tick { width:7px; height:7px; border-radius:50%; background:#dde1e9; border:1px solid #c3cada; }
+    .rail2 .dtick.clk .mk-tick.on { background:#aeb6c7; border-color:#8a93a8; }
     .rail2 .dtick.clk:hover .mk-tick { transform:scale(1.4); background:var(--muted); }
     .rail2 .mk-rec { width:22px; height:22px; border-radius:50%; border:2px dashed var(--muted); background:var(--card); font-size:11px; font-weight:800; color:var(--muted); transition:transform .12s; }
     .rail2 .dtick.clk:hover .mk-rec { transform:scale(1.12); }
-    .rail2 .mk-rec.futuro { border-color:var(--brand); color:var(--brand); }
+    .rail2 .mk-rec.futuro { border-color:var(--brand); color:#a16207; }
     .rail2 .mk-rec.hoy { border-style:solid; border-color:var(--brand); background:var(--brand); color:var(--brand-ink); box-shadow:0 0 0 4px rgba(255,204,63,.18); }
-    .rail2 .mk-rec.omit { border-color:#343b48; color:#4b5563; opacity:.55; }
-    .rail2 .mk-sent { width:22px; height:22px; border-radius:50%; background:var(--ok); color:#06331a; font-size:12px; font-weight:800; }
+    .rail2 .mk-rec.omit { border-color:#cbd1dc; color:#98a2b3; opacity:.7; }
+    .rail2 .mk-sent { width:22px; height:22px; border-radius:50%; background:var(--ok); color:#ffffff; font-size:12px; font-weight:800; }
     .rail2 .dl { font-size:9.5px; color:#6b7280; margin-top:6px; font-weight:600; }
     .rail2 .dtick.is-today .dl { color:var(--accent); }
     /* Tarjeta de análisis */
