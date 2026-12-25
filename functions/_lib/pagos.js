@@ -179,14 +179,35 @@ export function momentoOffset(momento, idx = 0) {
   if (/l[ií]mite|pago|vence|hoy/.test(s)) return 0;
   return [-3, 0, 0, 1, 4][idx] ?? 0;
 }
+/* Fecha concreta de un hito. Soporta "inicio de mes" (día 1), "X días antes"
+   (D-X), vencimiento (D) y "X días de atraso" (D+X, por compatibilidad). */
+export function hitoDate(periodo, venc, momento, idx = 0) {
+  const s = String(momento || '').toLowerCase();
+  const num = (s.match(/(\d+)/) || [])[1];
+  if (/inicio|principio|comienzo|d[ií]a\s*1\b|\b1\s*de/.test(s)) return { offset: null, fecha: `${periodo}-01` };
+  if (/(atraso|vencid|despu[eé]s)/.test(s) && num) return { offset: +num, fecha: addDaysISO(venc, +num) };
+  if (/(antes|por\s*vencer|pr[oó]xim)/.test(s)) { const n = num ? +num : 2; return { offset: -n, fecha: addDaysISO(venc, -n) }; }
+  if (/(vence|vencimiento|l[ií]mite|pago|hoy)/.test(s)) return { offset: 0, fecha: venc };
+  const def = [null, -2, 0][idx];
+  return def === null ? { offset: null, fecha: `${periodo}-01` } : { offset: def, fecha: addDaysISO(venc, def) };
+}
 /* Agenda concreta de recordatorios para un periodo: cada momento → fecha real. */
 export function reminderSchedule(periodo, diaVenc, secuencia) {
   const venc = vencimientoISO(periodo, diaVenc);
   const seq = Array.isArray(secuencia) && secuencia.length ? secuencia : mensajesDefault().secuencia;
   return seq.map((s, i) => {
-    const offset = momentoOffset(s.momento, i);
-    return { momento: s.momento, offset, fecha: addDaysISO(venc, offset) };
+    const { offset, fecha } = hitoDate(periodo, venc, s.momento, i);
+    return { momento: s.momento, offset, fecha };
   });
+}
+/* Frase de cuenta regresiva al vencimiento (d = días restantes = venc - hoy). */
+export function cuentaPhrase(d) {
+  const n = Math.round(Number(d));
+  if (!Number.isFinite(n)) return '';
+  if (n > 1) return `Quedan ${n} días`;
+  if (n === 1) return 'Queda 1 día';
+  if (n === 0) return 'Hoy es el último día';
+  return 'El plazo ya venció';
 }
 
 /* --- Mensajes de cobranza (plantillas por taller) -------------------------- */
@@ -197,10 +218,9 @@ export function mensajesDefault() {
     grupo: 'Hola familias 👋 Este mes corresponde el pago de la mensualidad de {{taller}} ({{mes}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!',
     personal: 'Hola {{nombre}} 👋 Tu cuota de {{mes}} de {{taller}} está pendiente. Puedes regularizarla aquí (tu RUT ya viene cargado): {{link}}',
     secuencia: [
-      { momento: '3 días antes', texto: 'Hola familias 👋 Les recordamos que la mensualidad de {{mes}} de {{taller}} vence el {{fecha}}. Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!' },
-      { momento: 'Día de vencimiento', texto: 'Hola familias 👋 Hoy vence la mensualidad de {{mes}} de {{taller}}. Si aún no la pagan, pueden hacerlo con su RUT aquí: {{link}}' },
-      { momento: '1 día de atraso', texto: 'Hola familias, la mensualidad de {{mes}} quedó pendiente. Si ya pagaste ¡gracias!; si no, puedes regularizarla aquí: {{link}}' },
-      { momento: '4 días de atraso', texto: 'Hola familias, último recordatorio de la semana por la mensualidad de {{mes}}. Pueden pagar aquí: {{link}}' },
+      { momento: 'Inicio de mes', texto: 'Hola familias 👋 Les recordamos el pago de la mensualidad de {{mes}} del {{taller}}. Pueden pagarla fácil con su RUT aquí: {{link}} 💡 Pueden guardar este link para pagar los próximos meses o adelantar cuotas. ¡Gracias!' },
+      { momento: 'Por vencer', texto: 'Hola familias 👋 {{cuenta}} para el vencimiento de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagar con su RUT aquí: {{link}}' },
+      { momento: 'Día de vencimiento', texto: 'Hola familias 👋 Hoy vence la mensualidad de {{mes}} del {{taller}}. Es el último día para pagar sin atraso: {{link}}' },
     ],
   };
 }

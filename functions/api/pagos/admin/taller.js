@@ -15,11 +15,13 @@ import { requireAdmin } from '../../../_lib/admin-auth.js';
 import {
   listTalleres, getTaller, slug, periodRange, periodLabel, PERIODO_RE, currentPeriodo,
   syncTaller, setMembership, signLink, pagoAlerta, formatRut,
-  parseMensajes, renderPlantilla, waPhone, vencimientoISO, reminderSchedule,
+  parseMensajes, renderPlantilla, waPhone, vencimientoISO, reminderSchedule, cuentaPhrase,
 } from '../../../_lib/pagos.js';
 
 const DAY = 86400000;
 const diffDias = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / DAY);
+const toDMY = (ymd) => { const [y, m, d] = String(ymd || '').split('-'); return d ? `${d}-${m}-${y}` : (ymd || ''); };
+const hitoFromId = (id) => { const m = String(id || '').match(/:h(\d+)$/); return m ? Number(m[1]) : null; };
 
 const validRange = (a, b) => PERIODO_RE.test(a) && PERIODO_RE.test(b) && periodRange(a, b).length > 0;
 const clampDia = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(Math.max(n, 1), 28) : 5; };
@@ -213,8 +215,8 @@ async function tallerDetail(db, env, url, id) {
       completo: total > 0 && pagados >= total,
     };
     grupoMensaje = renderPlantilla(msgs.grupo, { taller: taller.nombre, mes: mesLabelPer, fecha: fechaVenc, link: portalBase });
-    const ev = (await db.prepare('SELECT enviado_at, tipo, mensaje, n_pagados, n_total FROM envios WHERE taller_id = ? AND periodo = ? ORDER BY enviado_at ASC').bind(id, periodo).all()).results || [];
-    envios = ev.map((e) => ({ ...e, pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 }));
+    const ev = (await db.prepare('SELECT id, enviado_at, tipo, mensaje, n_pagados, n_total FROM envios WHERE taller_id = ? AND periodo = ? ORDER BY enviado_at ASC').bind(id, periodo).all()).results || [];
+    envios = ev.map((e) => ({ ...e, hito: hitoFromId(e.id), pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 }));
   }
 
   // ---- Histórico por mes (comportamiento de cobranza) + línea de tiempo del mes ----
@@ -255,22 +257,24 @@ async function tallerDetail(db, env, url, id) {
   if (periodo) {
     const a = perAgg[periodo] || { total: 0, elegibles: 0, pagados: 0, pagos: [], ultimoPago: null };
     const completo = a.elegibles > 0 && a.pagados >= a.elegibles;
-    const nEnv = envios.length;
     const hoyYMD = new Date().toISOString().slice(0, 10);
-    // Cada hito de la secuencia = un envío al grupo con SU PROPIO mensaje. Los envíos
-    // registrados se asignan EN ORDEN a los hitos (1er envío = 1er recordatorio, aunque
-    // se haya hecho otro día), así el panel marca cuál se hizo y habilita el siguiente.
+    const diasVenc = diffDias(fechaVenc, hoyYMD);
+    const cuenta = cuentaPhrase(diasVenc);
+    const fechaDMY = toDMY(fechaVenc);
+    // Cada hito = un recordatorio al grupo con SU propio mensaje. Se marcan/desmarcan
+    // de forma INDEPENDIENTE (sin orden): un envío referencia su hito por el id (:h<i>).
+    const byHito = {}; for (const e of envios) if (e.hito != null) byHito[e.hito] = e;
     const schedule = reminderSchedule(periodo, dia, msgs.secuencia).map((s, i) => {
-      const mensaje = renderPlantilla((msgs.secuencia[i] || {}).texto || '', { taller: taller.nombre, mes: mesLabelPer, fecha: fechaVenc, link: portalBase });
+      const mensaje = renderPlantilla((msgs.secuencia[i] || {}).texto || '', { taller: taller.nombre, mes: mesLabelPer, fecha: fechaDMY, link: portalBase, cuenta, dias: diasVenc });
+      const ev = byHito[i] || null;
       let estado;
-      if (completo) estado = 'completo';
-      else if (i < nEnv) estado = 'enviado';
-      else if (i === nEnv) estado = (hoyYMD >= s.fecha) ? 'listo' : 'espera';
-      else estado = 'bloqueado';
-      const ev = i < nEnv ? envios[i] : null;
+      if (ev) estado = 'enviado';
+      else if (completo) estado = 'completo';
+      else if (hoyYMD > fechaVenc) estado = 'vencido';   // pasó el plazo: ya no es envío de grupo
+      else estado = (hoyYMD >= s.fecha) ? 'listo' : 'espera';
       return {
         ...s, i, estado, mensaje,
-        enviado: i < nEnv,
+        enviado: !!ev,
         enviadoAt: ev ? ev.enviado_at : null,
         actualMensaje: ev ? (ev.mensaje || null) : null,
       };

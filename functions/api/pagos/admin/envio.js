@@ -30,6 +30,10 @@ export async function onRequest({ request, env }) {
   const taller = await getTaller(db, tallerId);
   if (!taller) return json({ error: 'Taller no encontrado.' }, 404);
 
+  // hito: índice del recordatorio (0..n). Marca/desmarca independiente por hito.
+  const hito = Number.isInteger(body?.hito) ? body.hito : (body?.hito != null ? parseInt(body.hito, 10) : null);
+  const eid = (hito != null && hito >= 0) ? `${tallerId}:${periodo}:h${hito}` : `${tallerId}:${periodo}:${Date.now()}`;
+
   if (op === 'log') {
     const tipo = body?.tipo === 'personal' ? 'personal' : 'grupo';
     const snap = await db.prepare(
@@ -38,18 +42,17 @@ export async function onRequest({ request, env }) {
     const total = snap?.total || 0;
     const pagados = snap?.pagados || 0;
     const now = new Date().toISOString();
-    const eid = `${tallerId}:${periodo}:${Date.now()}`;
+    // INSERT OR REPLACE: re-marcar el mismo hito actualiza su registro (no duplica).
     await db.prepare(
-      'INSERT INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)'
+      'INSERT OR REPLACE INTO envios (id, taller_id, periodo, tipo, mensaje, n_pagados, n_total, enviado_at) VALUES (?,?,?,?,?,?,?,?)'
     ).bind(eid, tallerId, periodo, tipo, body?.mensaje ? String(body.mensaje).slice(0, 2000) : null, pagados, total, now).run();
+    return json({ ok: true, periodoLabel: periodLabel(periodo) });
+  }
 
-    const ev = (await db.prepare('SELECT enviado_at, tipo, n_pagados, n_total FROM envios WHERE taller_id = ? AND periodo = ? ORDER BY enviado_at ASC').bind(tallerId, periodo).all()).results || [];
-    return json({
-      ok: true,
-      periodoLabel: periodLabel(periodo),
-      cobranza: { pagados, total, pendientes: total - pagados, pct: total ? Math.round((pagados / total) * 100) : 0, completo: total > 0 && pagados >= total },
-      envios: ev.map((e) => ({ ...e, pct: e.n_total ? Math.round((e.n_pagados / e.n_total) * 100) : 0 })),
-    });
+  if (op === 'unlog') {
+    if (hito == null || hito < 0) return json({ error: 'Falta el hito a desmarcar.' }, 400);
+    await db.prepare('DELETE FROM envios WHERE id = ?').bind(eid).run();
+    return json({ ok: true });
   }
 
   return json({ error: 'Operación no soportada.' }, 400);
