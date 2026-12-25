@@ -177,7 +177,7 @@
       secuencia:[
         {momento:'Pago anticipado',texto:'Hola familias 👋 Ya pueden adelantar el pago de la mensualidad de {{mes}} del {{taller}}. Si quieren dejarlo listo, paguen con su RUT aquí: {{link}} 💡 Guarden el link para pagar los próximos meses o adelantar cuotas cuando quieran.'},
         {momento:'Inicio de mes',texto:'Hola familias 👋 Les recordamos el pago de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!'},
-        {momento:'Día 3',texto:'Hola familias 👋 {{cuenta}} para el vencimiento de la mensualidad de {{mes}} del {{taller}}. Pueden pagar con su RUT aquí: {{link}}'},
+        {momento:'Día 3',texto:'Hola familias 👋 Quedan 2 días para el vencimiento de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagar con su RUT aquí: {{link}}'},
         {momento:'Día de vencimiento',texto:'Hola familias 👋 Hoy vence la mensualidad de {{mes}} del {{taller}}. Es el último día para pagar sin atraso: {{link}}'},
       ],
     }; }
@@ -599,7 +599,7 @@
         <select id="tplSel" class="sel">${opts}</select>
         <label style="margin-top:10px">Mensaje a enviar <span class="muted">(editable)</span></label>
         <textarea id="pinMsg" rows="5"></textarea>
-        <p class="sub" style="margin-top:6px">El texto se adapta a hoy (ej. “${esc(String(vars.cuenta).toLowerCase())}”). El link va sin RUT. Edita las plantillas en “Editar taller → Mensajes y WhatsApp”.</p>
+        <p class="sub" style="margin-top:6px">Puedes editar el mensaje antes de enviar. El link va sin RUT. Las plantillas se editan en “Editar taller → Mensajes y WhatsApp”.</p>
         <p class="err" id="pinErr"></p>
         <div class="acts" style="margin-top:10px">
           <button id="pinSend">📋 Copiar${d.waGrupo?', abrir grupo':''} y marcar enviado</button>

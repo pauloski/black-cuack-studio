@@ -242,7 +242,7 @@ export function mensajesDefault() {
     secuencia: [
       { momento: 'Pago anticipado', texto: 'Hola familias 👋 Ya pueden adelantar el pago de la mensualidad de {{mes}} del {{taller}}. Si quieren dejarlo listo, paguen con su RUT aquí: {{link}} 💡 Guarden el link para pagar los próximos meses o adelantar cuotas cuando quieran.' },
       { momento: 'Inicio de mes', texto: 'Hola familias 👋 Les recordamos el pago de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!' },
-      { momento: 'Día 3', texto: 'Hola familias 👋 {{cuenta}} para el vencimiento de la mensualidad de {{mes}} del {{taller}}. Pueden pagar con su RUT aquí: {{link}}' },
+      { momento: 'Día 3', texto: 'Hola familias 👋 Quedan 2 días para el vencimiento de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagar con su RUT aquí: {{link}}' },
       { momento: 'Día de vencimiento', texto: 'Hola familias 👋 Hoy vence la mensualidad de {{mes}} del {{taller}}. Es el último día para pagar sin atraso: {{link}}' },
     ],
   };
