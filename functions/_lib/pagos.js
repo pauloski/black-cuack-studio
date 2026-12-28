@@ -240,7 +240,7 @@ export function mensajesDefault() {
     grupo: 'Hola familias 👋 Este mes corresponde el pago de la mensualidad de {{taller}} ({{mes}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!',
     personal: 'Hola {{nombre}} 👋 Tu cuota de {{mes}} de {{taller}} está pendiente. Puedes regularizarla aquí (tu RUT ya viene cargado): {{link}}',
     secuencia: [
-      { momento: 'Pago anticipado', texto: 'Hola familias 👋 Ya pueden adelantar el pago de la mensualidad de {{mes}} del {{taller}}. Si quieren dejarlo listo, paguen con su RUT aquí: {{link}} 💡 Guarden el link para pagar los próximos meses o adelantar cuotas cuando quieran.' },
+      { momento: 'Pago anticipado', texto: 'Hola familias 👋 Ya pueden adelantar el pago de la mensualidad de {{mes}} del {{taller}}. Si quieren dejarlo listo, paguen con su RUT aquí: {{link}} 💡 Guarden este link: les sirve todos los meses para pagar con su RUT.' },
       { momento: 'Inicio de mes', texto: 'Hola familias 👋 Les recordamos el pago de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagarla fácil con su RUT aquí: {{link}} ¡Gracias!' },
       { momento: 'Día 3', texto: 'Hola familias 👋 Quedan 2 días para el vencimiento de la mensualidad de {{mes}} del {{taller}} (vence el {{fecha}}). Pueden pagar con su RUT aquí: {{link}}' },
       { momento: 'Día de vencimiento', texto: 'Hola familias 👋 Hoy vence la mensualidad de {{mes}} del {{taller}}. Es el último día para pagar sin atraso: {{link}}' },
@@ -426,7 +426,8 @@ export async function lookupByRut(db, rut) {
   if (!ap) return null;
   const { results: cobros } = await db
     .prepare(
-      `SELECT c.id, c.taller_id, c.periodo, c.n_alumnos, c.alumnos, c.monto, c.estado, c.paid_at, t.nombre AS taller_nombre
+      `SELECT c.id, c.taller_id, c.periodo, c.n_alumnos, c.alumnos, c.monto, c.estado, c.paid_at,
+              t.nombre AS taller_nombre, t.mes_inicio, t.mes_fin, t.dia_vencimiento
        FROM cobros c LEFT JOIN talleres t ON t.id = c.taller_id
        WHERE c.apoderado_id = ? ORDER BY c.periodo DESC`
     )

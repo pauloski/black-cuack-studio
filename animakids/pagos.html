@@ -93,7 +93,7 @@
       info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 11v5M12 7.5v.5"/></svg>',
       receipt: '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.4"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>',
     };
-    const topbar = (sub) => `<div class="topbar"><div class="logo">🦆</div><div class="wordmark">${esc(sub || 'Portal de pagos')}<small>Pago en línea seguro</small></div></div>`;
+    const topbar = (sub) => `<div class="topbar"><div class="logo"></div><div class="wordmark">${esc(sub || 'Portal de pagos')}<small>Pago en línea seguro</small></div></div>`;
 
     /* ---------- Modo 1: confirmación tras volver de Flow ---------- */
     function renderConfirm() {
@@ -212,18 +212,21 @@
       const itemHtml = (p, i) => `
         <label class="item" data-i="${i}">
           <input type="checkbox" value="${esc(p.id)}" data-monto="${p.monto}" data-i="${i}" />
-          <span class="info"><span class="mes">${esc(p.periodoLabel)}${i === 0 ? '<span class="tagnow">A pagar ahora</span>' : ''}</span><span class="sub">${esc(p.alumnos || '')}${p.nAlumnos > 1 ? ' · ' + p.nAlumnos + ' cupos' : ''}${p.taller ? ' · ' + esc(p.taller) : ''}</span></span>
+          <span class="info"><span class="mes">${esc(p.periodoLabel)}${i === 0 ? '<span class="tagnow">A pagar ahora</span>' : ''}</span><span class="sub">${esc(p.alumnos || '')}${p.taller ? ' · ' + esc(p.taller) : ''}${p.cuotaN ? ' · Cuota ' + p.cuotaN + ' de ' + p.cuotaTotal : ''}</span></span>
           <span class="mnt"><b>${CLP(p.monto)}</b><span>Mensualidad</span></span>
         </label>`;
-      const futuros = pend.slice(1).map((p, k) => itemHtml(p, k + 1)).join('');
+      const atrasados = pend.filter((p) => p.atrasado).length;
+      const warnHtml = atrasados > 0
+        ? `<div class="banner warn">⚠️ Tienes ${atrasados} ${atrasados === 1 ? 'mes atrasado' : 'meses atrasados'}. Se pagan desde el más antiguo.</div>`
+        : '';
 
       root.innerHTML = `${topbar()}<div class="band">Portal de pagos</div>
         <div class="wrap"><div class="portal">
           <div class="col-main">
-            <p class="muted" style="margin:0 0 14px">Hola <b>${esc(d.apoderado)}</b> · ${pend.length} mensualidad${pend.length > 1 ? 'es' : ''} pendiente${pend.length > 1 ? 's' : ''}. Paga en orden, partiendo por la más antigua.</p>
+            <p class="muted" style="margin:0 0 14px">Hola <b>${esc(d.apoderado)}</b>${pend.length > 1 ? ` · ${pend.length} mensualidades pendientes` : ''}.</p>
+            ${warnHtml}
             <div id="lista">
-              ${itemHtml(pend[0], 0)}
-              ${futuros ? `<div class="futurelbl">Meses siguientes (opcional)</div>${futuros}` : ''}
+              ${pend.map((p, i) => itemHtml(p, i)).join('')}
             </div>
             <div class="infobar">${ICON.info} Tu banco puede pedir doble validación. Ten a mano tus claves.</div>
             ${d.email ? `<div class="field"><span class="k">Enviaremos tu comprobante a</span>${esc(d.email)}</div>` : ''}
