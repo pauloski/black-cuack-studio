@@ -1,7 +1,7 @@
 /* POST|GET /api/admin/resync-stock[?product=BQ-002]
    Header  x-admin-secret: <secreto>   ó   ?secret=<secreto>
 
-   Reabastecimiento autoritativo: lee Contentful EN VIVO (sin caché) y machaca
+   Reabastecimiento autoritativo: lee Sanity EN VIVO (sin caché) y machaca
    el qty de D1 con el stock que el admin acaba de publicar. Registra 'restock'
    en la bitácora.
 

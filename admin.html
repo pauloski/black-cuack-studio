@@ -98,7 +98,7 @@
   <section class="panel" data-panel="stock">
     <div class="admin-card">
       <h2>Inventario</h2>
-      <p class="admin-sub">Stock <strong>en vivo</strong> (D1, la verdad). Repón sumando unidades (<code>+</code>) o corrige mermas (<code>−</code>): es un ajuste por <strong>delta</strong>, seguro aunque haya compras a medio pagar. No toques Contentful para reponer.</p>
+      <p class="admin-sub">Stock <strong>en vivo</strong> (D1, la verdad). Repón sumando unidades (<code>+</code>) o corrige mermas (<code>−</code>): es un ajuste por <strong>delta</strong>, seguro aunque haya compras a medio pagar. No toques el catálogo (Sanity) para reponer.</p>
       <div class="admin-row">
         <div class="field" style="flex:0 0 auto;min-width:200px">
           <label for="invProduct">Producto (opcional)</label>
@@ -109,11 +109,11 @@
       <div id="invResult"></div>
 
       <details style="margin-top:22px">
-        <summary style="cursor:pointer;font-family:var(--font-title);font-weight:700;font-size:.85rem;color:#888">Avanzado · Resincronizar desde Contentful (destructivo)</summary>
+        <summary style="cursor:pointer;font-family:var(--font-title);font-weight:700;font-size:.85rem;color:#888">Avanzado · Resincronizar desde Sanity (destructivo)</summary>
         <div style="margin-top:14px">
           <div class="warn">
             <i data-lucide="alert-triangle"></i>
-            <div>Esto <strong>machaca</strong> el stock en vivo con el valor absoluto de Contentful e <strong>ignora las reservas en vuelo</strong>. Úsalo solo para re-alinear D1 a la fuerza, y <strong>nunca</strong> con pagos a medio completar. Para reponer día a día usa el ajuste por delta de arriba.</div>
+            <div>Esto <strong>machaca</strong> el stock en vivo con el valor absoluto de Sanity e <strong>ignora las reservas en vuelo</strong>. Úsalo solo para re-alinear D1 a la fuerza, y <strong>nunca</strong> con pagos a medio completar. Para reponer día a día usa el ajuste por delta de arriba.</div>
           </div>
           <div class="admin-row">
             <div class="field" style="flex:0 0 auto;min-width:200px">

@@ -1,13 +1,13 @@
 /* BlackQuack — stock transaccional sobre Cloudflare D1.
 
-   Por qué D1 y no Contentful para el stock vivo: el decremento aquí es atómico
+   Por qué D1 y no el CMS para el stock vivo: el decremento aquí es atómico
    y condicional (UPDATE ... WHERE qty >= n). Dos ventas simultáneas de la última
    unidad no pueden ganar ambas; la segunda afecta 0 filas y se rechaza. Un CMS
    no da esa garantía.
 
    División de responsabilidades:
-   - Contentful  = catálogo + stock INICIAL (lo administra gente no técnica).
-   - D1          = stock en vivo, sembrado desde Contentful la primera vez. */
+   - Sanity      = catálogo + stock INICIAL (lo administra gente no técnica).
+   - D1          = stock en vivo, sembrado desde Sanity la primera vez. */
 
 const now = () => new Date().toISOString();
 const clean = (v) => (v == null ? '' : String(v).trim());
@@ -24,9 +24,9 @@ export function variantKey({ size, color, design } = {}) {
     .join('|');
 }
 
-/* Siembra idempotente desde el catálogo de Contentful. INSERT OR IGNORE: si el
+/* Siembra idempotente desde el catálogo de Sanity. INSERT OR IGNORE: si el
    SKU ya existe en D1 (producto no nuevo), NO lo toca — D1 sigue siendo la verdad.
-   Solo inserta los SKU que aún no existen, con el stock inicial de Contentful.
+   Solo inserta los SKU que aún no existen, con el stock inicial de Sanity.
    Es seguro ante concurrencia: dos primeras lecturas simultáneas no duplican. */
 export async function lazySeed(db, productId, variants) {
   for (const v of variants) {
@@ -35,7 +35,7 @@ export async function lazySeed(db, productId, variants) {
       .prepare(
         `INSERT OR IGNORE INTO stock
            (product_id, variant_key, size, color, design, qty, seeded_from, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'contentful', ?)`
+         VALUES (?, ?, ?, ?, ?, ?, 'sanity', ?)`
       )
       .bind(productId, key, clean(v.size) || null, clean(v.color) || null,
             clean(v.design) || null, Math.max(0, Number(v.initialStock) || 0), now())
@@ -123,9 +123,9 @@ export async function resyncStock(db, productId, units) {
     await db
       .prepare(
         `INSERT INTO stock (product_id, variant_key, size, color, design, qty, seeded_from, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'contentful', ?)
+         VALUES (?, ?, ?, ?, ?, ?, 'sanity', ?)
          ON CONFLICT(product_id, variant_key)
-         DO UPDATE SET qty = excluded.qty, seeded_from = 'contentful', updated_at = excluded.updated_at`
+         DO UPDATE SET qty = excluded.qty, seeded_from = 'sanity', updated_at = excluded.updated_at`
       )
       .bind(productId, key, clean(u.size) || null, clean(u.color) || null,
             clean(u.design) || null, newQty, now())

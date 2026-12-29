@@ -1,9 +1,9 @@
-/* BlackQuack — configuración pública de Contentful.
+/* BlackQuack — configuración pública del frontend.
    Se carga ANTES de api.js y bq-v5.js.
 
-   El Delivery Token (CDA) es de solo lectura y se entrega al navegador en cada
-   request: es público por diseño y va versionado a propósito. Los secretos
-   reales (Flow secretKey, tokens de Management API) NUNCA van en esta capa. */
+   El catálogo y la config del widget se leen desde el backend (/api/catalog y
+   /api/whatsapp-config, que a su vez leen de Sanity). Los secretos reales (Flow
+   secretKey, token de lectura de Sanity) viven en el backend, NUNCA en esta capa. */
 window.BQ_CONFIG = {
   /* Interruptor de tienda. En false se oculta TODO lo comercial del sitio:
      link "Tienda" (nav + footer), botones de carrito y búsqueda, la página
@@ -11,11 +11,6 @@ window.BQ_CONFIG = {
      productos (home + "También te puede gustar" en la ficha). Para reactivar
      la tienda: cambiar a true (o eliminar esta línea). */
   STORE_ENABLED: false,
-
-  CONTENTFUL_SPACE_ID: 'jsyka3qmf5vm',
-  CONTENTFUL_ACCESS_TOKEN: 'eRQByYc_-IOt1625TvG7jWTv59-ZjGzfb9S_ZeGPLww',
-  CONTENTFUL_ENVIRONMENT: 'master',
-  CONTENTFUL_CONTENT_TYPE: 'product',
 
   /* Marca (FRONTEND). Fuente de verdad de los valores de marca que consume el JS
      del navegador. Para un fork "llave en mano": cambiar estos valores aquí.

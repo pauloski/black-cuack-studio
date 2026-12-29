@@ -87,12 +87,11 @@
       if (c && (Date.now() - c.t) < CACHE_TTL) return c.v;
     } catch (e) {}
     // Lee desde nuestra Function cacheada en el edge (/api/whatsapp-config): el
-    // visitante NUEVO también sale del edge, no del cupo de API de Contentful.
+    // visitante NUEVO también sale del edge. La config vive en Sanity (singleton).
     var res = await fetch('/api/whatsapp-config');
     if (!res.ok) throw new Error('whatsapp-config ' + res.status);
     var data = await res.json();
-    var item = (data.items || [])[0];
-    var cfg = item ? item.fields : null;
+    var cfg = (data && data.config) ? data.config : null;
     try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), v: cfg })); } catch (e) {}
     return cfg;
   }
