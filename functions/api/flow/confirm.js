@@ -7,6 +7,7 @@
 
 import { flowGet, FLOW_STATUS } from '../../_lib/flow.js';
 import { commitCart, releaseCart } from '../../_lib/stock.js';
+import { createEntitlements } from '../../_lib/digital.js';
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -70,6 +71,18 @@ export async function onRequest(context) {
     } catch (e) {
       // Si falla, dejamos 'reserved' y pedimos reintento: Flow reintentará el webhook.
       console.error('[flow/confirm] stock', record.commerceOrder, e.message);
+      return new Response('Retry', { status: 500 });
+    }
+  }
+
+  /* Productos digitales: al acreditarse el pago, crear la titularidad (entitlement)
+     de cada línea digital. Idempotente. Si falla, pedimos reintento (500) para no
+     dejar una compra pagada sin su descarga. */
+  if (paid && record?.commerceOrder) {
+    try {
+      await createEntitlements(env, record);
+    } catch (e) {
+      console.error('[flow/confirm] entitlements', record.commerceOrder, e.message);
       return new Response('Retry', { status: 500 });
     }
   }

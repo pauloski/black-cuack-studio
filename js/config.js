@@ -5,11 +5,12 @@
    /api/whatsapp-config, que a su vez leen de Sanity). Los secretos reales (Flow
    secretKey, token de lectura de Sanity) viven en el backend, NUNCA en esta capa. */
 window.BQ_CONFIG = {
-  /* Interruptor de tienda. En false se oculta TODO lo comercial del sitio:
-     link "Tienda" (nav + footer), botones de carrito y búsqueda, la página
-     tienda.html, los banners de tienda en la landing y los carruseles de
-     productos (home + "También te puede gustar" en la ficha). Para reactivar
-     la tienda: cambiar a true (o eliminar esta línea). */
+  /* Interruptor de tienda — FALLBACK sincrónico (evita parpadeo al cargar).
+     La FUENTE DE VERDAD es Sanity: el singleton "Configuración del sitio"
+     (storeEnabled), que se prende/apaga desde el Studio SIN desplegar y lo lee
+     /api/site-config. Este valor solo se usa mientras Sanity responde, o si
+     falla. Conviene dejarlo igual al de Sanity. En false se oculta todo lo
+     comercial: link "Tienda", carrito/búsqueda, tienda.html, banners y carruseles. */
   STORE_ENABLED: false,
 
   /* Marca (FRONTEND). Fuente de verdad de los valores de marca que consume el JS

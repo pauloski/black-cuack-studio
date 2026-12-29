@@ -43,6 +43,7 @@
   var activeMethod = null;
   var step = 1;
   var quoting = false;
+  var digitalOnly = false;  // carrito 100% digital → sin envío, solo email + pago
   var F = restoreForm();  // datos del formulario (persistidos en sessionStorage)
 
   var BLUE_FINDER = 'https://www.blue.cl/lockers-puntos/encuentra-tu-punto';     // buscador oficial (link externo)
@@ -71,7 +72,7 @@
       };
     });
     var img = p.image_url || (p.images && p.images[0]) || p.image || '';
-    return { id: p.id || p.ID, name: p.product_title || p.name || 'Producto', price: price, image: img, variants: variants };
+    return { id: p.id || p.ID, name: p.product_title || p.name || 'Producto', price: price, image: img, variants: variants, digital: !!p.digital };
   }
 
   async function loadProducts() {
@@ -98,10 +99,12 @@
       productsAmount += total;
       lines.push({
         id: l.id, size: l.size || '', color: l.color || '', design: l.design || '', qty: l.qty,
-        name: p.name, image: p.image, unit: unit, total: total,
+        name: p.name, image: p.image, unit: unit, total: total, digital: !!p.digital,
         variant: [l.size, l.color, l.design].filter(Boolean).join(' · ')
       });
     });
+    // Carrito 100% digital: no pide envío, salta el paso 2 y solo requiere email.
+    digitalOnly = lines.length > 0 && lines.every(function (l) { return l.digital; });
   }
 
   async function loadComunas() {
@@ -166,15 +169,17 @@
     var shipLabel = shipping.ok
       ? (shipping.metodo === 'retiro_punto' ? 'Retiro · Punto Blue' : 'Envío · Chilexpress ' + shipping.servicio)
       : 'Envío';
-    var shipLine = shipping.ok
-      ? '<div class="co-tr"><span>' + esc(shipLabel) + '</span><span>' + money(shipping.cost) + '</span></div>'
-      : '<div class="co-tr"><span>Envío</span><span class="muted">Se calcula en el paso 2</span></div>';
-    var e = shipping.ok ? shipping.entrega : null;
+    var shipLine = digitalOnly
+      ? '<div class="co-tr"><span>Entrega</span><span>Descarga digital</span></div>'
+      : (shipping.ok
+        ? '<div class="co-tr"><span>' + esc(shipLabel) + '</span><span>' + money(shipping.cost) + '</span></div>'
+        : '<div class="co-tr"><span>Envío</span><span class="muted">Se calcula en el paso 2</span></div>');
+    var e = (!digitalOnly && shipping.ok) ? shipping.entrega : null;
     var etaLine = e
       ? '<div class="co-tr"><span class="muted">Entrega estimada</span><span class="muted">' +
         esc(e.desde === e.hasta ? e.hastaShort : e.desdeShort + ' – ' + e.hastaShort) + '</span></div>'
       : '';
-    var total = productsAmount + (shipping.ok ? shipping.cost : 0);
+    var total = productsAmount + ((!digitalOnly && shipping.ok) ? shipping.cost : 0);
     return '<aside class="co-summary"><div class="co-sum-card" id="coSumCard">' +
       '<div class="co-sum-head" id="coSumHead">' +
         '<h3><i data-lucide="shopping-bag"></i> Tu pedido (' + lines.length + ')</h3>' +
@@ -194,7 +199,9 @@
   }
 
   function stepsHTML() {
-    var steps = [{ n: 1, l: 'Contacto', i: 'user' }, { n: 2, l: 'Envío', i: 'truck' }, { n: 3, l: 'Pago', i: 'credit-card' }];
+    var steps = digitalOnly
+      ? [{ n: 1, l: 'Contacto', i: 'user' }, { n: 3, l: 'Pago', i: 'credit-card' }]
+      : [{ n: 1, l: 'Contacto', i: 'user' }, { n: 2, l: 'Envío', i: 'truck' }, { n: 3, l: 'Pago', i: 'credit-card' }];
     return '<ol class="co-steps">' + steps.map(function (s, idx) {
       var cls = s.n === step ? 'active' : (s.n < step ? 'done' : '');
       var dot = s.n < step ? '<i data-lucide="check"></i>' : String(s.n);
@@ -220,21 +227,26 @@
   }
 
   function panelsHTML() {
-    // Paso 1 — Contacto
-    var p1 = '<div class="co-panel" data-step="1"><h2>¿Quién recibe?</h2>' +
-      '<p class="co-sub">Para la boleta y para coordinar la entrega.</p>' +
-      field('email', 'Email', { type: 'email', autocomplete: 'email', inputmode: 'email', ph: 'tu@email.com' }) +
-      field('nombre', 'Nombre completo', { autocomplete: 'name', ph: 'Javiera Rojas' }) +
-      '<div class="co-row">' +
-        field('rut', 'RUT', { ph: '12.345.678-5' }) +
-        field('telefono', 'Teléfono', { type: 'tel', autocomplete: 'tel', inputmode: 'tel', ph: '9 1234 5678' }) +
-      '</div>' +
+    // Paso 1 — Contacto. En solo-digital pedimos solo el email (el nombre es opcional).
+    var contactoFields = digitalOnly
+      ? field('email', 'Email', { type: 'email', autocomplete: 'email', inputmode: 'email', ph: 'tu@email.com' }) +
+        field('nombre', 'Nombre', { autocomplete: 'name', opt: true, ph: 'Javiera Rojas' })
+      : field('email', 'Email', { type: 'email', autocomplete: 'email', inputmode: 'email', ph: 'tu@email.com' }) +
+        field('nombre', 'Nombre completo', { autocomplete: 'name', ph: 'Javiera Rojas' }) +
+        '<div class="co-row">' +
+          field('rut', 'RUT', { ph: '12.345.678-5' }) +
+          field('telefono', 'Teléfono', { type: 'tel', autocomplete: 'tel', inputmode: 'tel', ph: '9 1234 5678' }) +
+        '</div>';
+    var p1 = '<div class="co-panel" data-step="1"><h2>' + (digitalOnly ? 'Tu email' : '¿Quién recibe?') + '</h2>' +
+      '<p class="co-sub">' + (digitalOnly ? 'Mostramos tu descarga al pagar; necesitamos tu email para la compra.' : 'Para la boleta y para coordinar la entrega.') + '</p>' +
+      contactoFields +
       '<div class="co-formerr" data-for="_step1"></div>' +
-      '<div class="co-nav"><button class="co-btn primary grow" data-next="2">Continuar a envío <i data-lucide="arrow-right"></i></button></div>' +
+      '<div class="co-nav"><button class="co-btn primary grow" data-next="' + (digitalOnly ? '3' : '2') + '">' +
+        (digitalOnly ? 'Continuar al pago' : 'Continuar a envío') + ' <i data-lucide="arrow-right"></i></button></div>' +
     '</div>';
 
-    // Paso 2 — Envío
-    var p2 = '<div class="co-panel" data-step="2"><h2>¿Cómo lo recibes?</h2>' +
+    // Paso 2 — Envío. Se omite por completo en carrito solo-digital.
+    var p2 = digitalOnly ? '' : '<div class="co-panel" data-step="2"><h2>¿Cómo lo recibes?</h2>' +
       '<p class="co-sub">Elige tu comuna y verás el costo al instante.</p>' +
       '<div class="co-ship-box"><i data-lucide="info"></i><span>Para optimizar el costo de despacho entregamos con <strong>Blue Express</strong>: retiras tu pedido en el <strong>Punto Blue o Copec</strong> más cercano. También puedes recibir a domicilio.</span></div>' +
       '<div id="coMethodSel"></div>' +
@@ -258,7 +270,9 @@
       '<div class="co-formerr" data-for="_step3"></div>' +
       '<div class="co-nav" style="flex-direction:column;margin-top:20px">' +
         '<button class="co-btn primary pay" id="coPay"><i data-lucide="credit-card"></i> Ir a pagar con Flow</button>' +
-        '<p class="co-legal">Al continuar te redirigimos a Flow para completar el pago de forma segura. Usamos tu RUT y teléfono solo para emitir la boleta y coordinar la entrega con el courier.</p>' +
+        '<p class="co-legal">' + (digitalOnly
+          ? 'Al continuar te redirigimos a Flow para completar el pago de forma segura. Apenas se acredite, tu descarga queda disponible (válida 72 h, hasta 5 bajadas).'
+          : 'Al continuar te redirigimos a Flow para completar el pago de forma segura. Usamos tu RUT y teléfono solo para emitir la boleta y coordinar la entrega con el courier.') + '</p>' +
       '</div>' +
     '</div>';
 
@@ -575,9 +589,12 @@
     var ok = true; setFormErr('_step1', '');
     ['email', 'nombre', 'rut', 'telefono'].forEach(function (n) { setErr(n, ''); });
     if (!EMAIL_RE.test(val('email'))) { setErr('email', 'Email inválido.'); ok = false; }
-    var nom = val('nombre'); if (nom.length < 5 || nom.indexOf(' ') === -1) { setErr('nombre', 'Ingresa nombre y apellido.'); ok = false; }
-    if (!validRut(val('rut'))) { setErr('rut', 'RUT inválido. Revisa el dígito verificador.'); ok = false; }
-    if (!normPhone(val('telefono'))) { setErr('telefono', 'Móvil inválido (ej: 9 1234 5678).'); ok = false; }
+    // En solo-digital no pedimos nombre/RUT/teléfono (no hay boleta física ni courier).
+    if (!digitalOnly) {
+      var nom = val('nombre'); if (nom.length < 5 || nom.indexOf(' ') === -1) { setErr('nombre', 'Ingresa nombre y apellido.'); ok = false; }
+      if (!validRut(val('rut'))) { setErr('rut', 'RUT inválido. Revisa el dígito verificador.'); ok = false; }
+      if (!normPhone(val('telefono'))) { setErr('telefono', 'Móvil inválido (ej: 9 1234 5678).'); ok = false; }
+    }
     if (!ok) setFormErr('_step1', 'Revisa los campos marcados.');
     return ok;
   }
@@ -596,6 +613,17 @@
 
   function renderRecap() {
     var el = document.getElementById('coRecap'); if (!el) return;
+    if (digitalOnly) {
+      var rowsD = [
+        { k: 'Contacto', v: (val('nombre') ? esc(val('nombre')) + '<br>' : '') + esc(val('email')), edit: 1 },
+        { k: 'Entrega', v: 'Descarga digital<br><span style="color:#9a9a9a">El link se libera al pagar</span>', edit: 1 },
+      ];
+      el.innerHTML = rowsD.map(function (r) {
+        return '<div class="r"><span class="k">' + r.k + '</span><span class="v">' + r.v +
+          ' <a class="edit" href="#" data-edit="' + r.edit + '">Editar</a></span></div>';
+      }).join('');
+      return;
+    }
     var retiro = activeMethod && activeMethod.needsPunto;
     var envioV = (retiro ? 'Retiro en: ' + esc(val('punto')) : esc(val('direccion'))) + '<br>' + esc(val('comuna')) +
       (!retiro && val('referencia') ? '<br><span style="color:#9a9a9a">' + esc(val('referencia')) + '</span>' : '');
@@ -615,18 +643,22 @@
   /* ---------------- envío de la orden ---------------- */
   async function submitOrder() {
     if (!validateStep1()) { showStep(1); return; }
-    if (!validateStep2()) { showStep(2); return; }
+    if (!digitalOnly && !validateStep2()) { showStep(2); return; }
     var btn = document.getElementById('coPay'); var orig = btn.innerHTML;
     btn.disabled = true; btn.innerHTML = '<span class="co-spin"></span> Conectando con Flow…';
     setFormErr('_step3', '');
     try {
+      // Carrito solo-digital: el backend ignora envío, así que mandamos lo mínimo.
+      var body = digitalOnly
+        ? { email: val('email'), items: lineItems() }
+        : {
+            email: val('email'), items: lineItems(),
+            method: activeMethod ? activeMethod.id : 'blue_retiro',
+            shipping: { nombre: val('nombre'), rut: val('rut'), telefono: val('telefono'), comuna: val('comuna'), referencia: (activeMethod && activeMethod.needsPunto) ? '' : val('referencia'), direccion: val('direccion'), punto: val('punto'), puntoId: val('puntoId') }
+          };
       var res = await fetch('/api/checkout', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: val('email'), items: lineItems(),
-          method: activeMethod ? activeMethod.id : 'blue_retiro',
-          shipping: { nombre: val('nombre'), rut: val('rut'), telefono: val('telefono'), comuna: val('comuna'), referencia: (activeMethod && activeMethod.needsPunto) ? '' : val('referencia'), direccion: val('direccion'), punto: val('punto'), puntoId: val('puntoId') }
-        })
+        body: JSON.stringify(body)
       });
       var data = await res.json().catch(function () { return null; });
       if (!res.ok || !data || !data.redirect) {
@@ -678,7 +710,10 @@
       var back = e.target.closest('[data-back]');
       var edit = e.target.closest('[data-edit]');
       var pay = e.target.closest('#coPay');
-      if (next) { e.preventDefault(); var to = Number(next.dataset.next); if (to === 2 && !validateStep1()) return; if (to === 3 && !validateStep2()) return; showStep(to); }
+      if (next) { e.preventDefault(); var to = Number(next.dataset.next);
+        if (to === 2 && !validateStep1()) return;
+        if (to === 3) { if (digitalOnly) { if (!validateStep1()) return; } else if (!validateStep2()) return; }
+        showStep(to); }
       else if (back) { e.preventDefault(); showStep(Number(back.dataset.back)); }
       else if (edit) { e.preventDefault(); showStep(Number(edit.dataset.edit)); }
       else if (pay) { e.preventDefault(); submitOrder(); }

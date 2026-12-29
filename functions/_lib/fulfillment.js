@@ -52,7 +52,11 @@ export function publicOrderView(o) {
     courierLabel: COURIER_LABELS[courier] || null,
     tracking: o.tracking ? { ot: o.tracking.ot || null, url: trackingUrl(o.tracking && o.tracking.ot, courier) } : null,
     amount: o.amount != null ? o.amount : null,
-    items: (o.lines || []).map((l) => ({ title: l.product_title, variant: l.variant_label || '', qty: l.qty })),
+    items: (o.lines || []).map((l) => ({ title: l.product_title, variant: l.variant_label || '', qty: l.qty, digital: !!l.digital })),
+    // ¿Tiene productos digitales? El frontend muestra el bloque de descargas
+    // (que pide email + nº de orden a /api/download/grant). NO expone claves R2.
+    digital: (o.lines || []).some((l) => l && l.digital),
+    digital_only: !!o.digital_only,
     created_at: o.created_at || null,
   };
 }

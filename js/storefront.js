@@ -239,6 +239,7 @@ function normalize(p){
     priceMax: Math.max(...prices),
     desc: p['descripción'] || p.descripcion || p.desc || '',
     stock: (p.stock!=null ? p.stock : null),   // fallback simple
+    digital: !!p.digital,                        // producto digital: sin stock/envío, descarga al pagar
     detalles: p.detalles_html || '',             // Rich Text 'details' ya renderizado a HTML
     variants,                                    // [] => producto simple
     // Ejes de variación presentes (para decidir qué selectores mostrar).
@@ -266,14 +267,19 @@ async function loadProducts(){
 /* ---------- SHARED CHROME (nav / footer / cart / modal) ---------- */
 const PAGE = document.body.dataset.page || '';
 
-/* Interruptor de tienda (ver js/config.js). En false se oculta todo lo
-   comercial: link Tienda, carrito/búsqueda, tienda.html, banners y carruseles.
-   Por defecto true si el flag no existe (fork sin config). */
-const STORE_ENABLED = !(window.BQ_CONFIG && window.BQ_CONFIG.STORE_ENABLED === false);
+/* Interruptor de tienda. En false se oculta todo lo comercial: link Tienda,
+   carrito/búsqueda, tienda.html, banners y carruseles.
+   VALOR INICIAL = js/config.js (fallback síncrono, sin parpadeo). La FUENTE DE
+   VERDAD es Sanity: /api/site-config lo reconcilia abajo (setStoreVisible), así
+   se puede prender/apagar desde el Studio SIN desplegar. Por eso es `let`. */
+let STORE_ENABLED = !(window.BQ_CONFIG && window.BQ_CONFIG.STORE_ENABLED === false);
 
 /* Ítems ocultos del menú (nav + footer) sin borrar sus páginas: siguen
    accesibles por link directo (p.ej. el banner de Talleres en el home). */
 const HIDDEN_NAV = ['talleres', 'labs'];
+/* "Tienda" SIEMPRE va en el NAV (marcada data-store-ui en el HTML); su
+   visibilidad la decide setStoreVisible() según STORE_ENABLED. Así el toggle no
+   reconstruye el header ni re-cablea listeners. */
 const NAV = [
   { k:'home', label:'Inicio', href:'index.html' },
   { k:'talleres', label:'Talleres', href:'talleres.html' },
@@ -281,17 +287,17 @@ const NAV = [
   { k:'tienda', label:'Tienda', href:'tienda.html' },
   { k:'nosotros', label:'Nosotros', href:'nosotros.html' },
   { k:'contacto', label:'Contacto', href:'contacto.html' }
-].filter(n => STORE_ENABLED || n.k !== 'tienda')
- .filter(n => !HIDDEN_NAV.includes(n.k));
+].filter(n => !HIDDEN_NAV.includes(n.k));
 
 function headerHTML(){
-  const links = NAV.map(n => `<a href="${n.href}" data-hover class="${n.k===PAGE?'active':''}">${n.label}</a>`).join('');
-  const storeActions = STORE_ENABLED ? `
-        <button class="cart-btn" id="searchBtn" data-hover aria-label="Buscar"><i data-lucide="search"></i></button>
-        <button class="cart-btn" id="cartBtn" data-hover aria-label="Carrito">
+  const links = NAV.map(n => `<a href="${n.href}" data-hover ${n.k==='tienda'?'data-store-ui':''} class="${n.k===PAGE?'active':''}">${n.label}</a>`).join('');
+  // Siempre en el DOM; setStoreVisible() decide si se ven (data-store-ui).
+  const storeActions = `
+        <button class="cart-btn" id="searchBtn" data-store-ui data-hover aria-label="Buscar"><i data-lucide="search"></i></button>
+        <button class="cart-btn" id="cartBtn" data-store-ui data-hover aria-label="Carrito">
           <i data-lucide="shopping-bag"></i>
           <span class="cart-count" id="cartCount" style="display:none">0</span>
-        </button>` : '';
+        </button>`;
   return `<header>
     <nav class="nav">
       <a href="index.html" class="brand-logo" data-hover><img class="wordmark" src="images/logo2.png" alt="BlackQuack"></a>
@@ -304,7 +310,7 @@ function headerHTML(){
 }
 
 function footerHTML(){
-  const links = NAV.filter(n=>n.k!=='contacto').map(n=>`<a href="${n.href}" data-hover>${n.label}</a>`).join('');
+  const links = NAV.filter(n=>n.k!=='contacto').map(n=>`<a href="${n.href}" data-hover ${n.k==='tienda'?'data-store-ui':''}>${n.label}</a>`).join('');
   return `<footer id="contacto-foot">
     <div class="foot-cta">
       <div class="wrap foot-cta-in">
@@ -435,11 +441,34 @@ document.body.insertAdjacentHTML('beforeend',
   footerHTML() + cartHTML() + searchHTML() + workshopModalHTML() + `<div class="confetti-layer" id="confettiLayer"></div>`);
 lucide.createIcons();
 
-/* Tienda apagada (config STORE_ENABLED:false): oculta las secciones comerciales
-   estáticas de la landing sin parpadeo, antes de que carguen los productos. */
-if(!STORE_ENABLED){
-  document.querySelectorAll('.hero-collection, .store-banner').forEach(el=>{ el.hidden=true; });
+/* Visibilidad de TODO lo comercial (link Tienda, carrito/búsqueda, banners y
+   carruseles) según STORE_ENABLED. Síncrono con el fallback de config.js → sin
+   parpadeo. Como el chrome siempre está en el DOM (data-store-ui), prender/apagar
+   es solo mostrar/ocultar: no reconstruye el header ni re-cablea listeners. */
+function setStoreVisible(on){
+  document.querySelectorAll('[data-store-ui]').forEach(el=>{ el.style.display = on ? '' : 'none'; });
+  document.querySelectorAll('.hero-collection, .store-banner').forEach(el=>{ el.hidden = !on; });
 }
+setStoreVisible(STORE_ENABLED);
+
+/* FUENTE DE VERDAD del interruptor: Sanity vía /api/site-config (cacheado en el
+   edge). Si difiere del fallback de config.js, reconcilia sin recargar la página.
+   Corre en todas las páginas, así el link "Tienda" aparece/desaparece en todo el
+   sitio al togglear desde el Studio (hasta ~5 min por la caché de edge). */
+(async function reconcileStoreMode(){
+  try{
+    const r = await fetch('/api/site-config');
+    if(!r.ok) return;
+    const d = await r.json();
+    if(!d || typeof d.storeEnabled !== 'boolean' || d.storeEnabled === STORE_ENABLED) return;
+    STORE_ENABLED = d.storeEnabled;
+    setStoreVisible(STORE_ENABLED);
+    // Re-pinta las vistas de tienda si sus contenedores están en esta página.
+    if(document.getElementById('storeTabs'))   buildTabs();
+    if(document.getElementById('storeGrid'))   renderStore();
+    if(document.getElementById('heroCarousel')) renderHeroCarousel();
+  }catch(e){ /* si falla, queda el fallback de config.js */ }
+})();
 
 /* ---------- PRELOADER ---------- */
 (function(){
@@ -483,7 +512,7 @@ function productCard(p){
   return `<a class="product" href="${productHref(p.id)}" data-cat="${p.cat}" aria-label="${p.name}">
     <div class="art">
       <span class="line-badge ${catClass(p.cat)}">${p.cat}</span>
-      ${p.stock===0?'<span class="stock-flag out">Agotado</span>':''}
+      ${p.digital?'<span class="stock-flag" style="background:#6b4de6;color:#fff"><i data-lucide="download" style="width:13px;height:13px"></i> Digital</span>':(p.stock===0?'<span class="stock-flag out">Agotado</span>':'')}
       <img src="${p.images[0]}" alt="${p.name}" loading="lazy">
       <span class="card-cta">Ver producto</span>
     </div>
@@ -761,6 +790,15 @@ function pdpRefresh(){
   const badge=document.getElementById('pdpStockBadge');
   const buy=document.getElementById('pdpBuy'), add=document.getElementById('pdpAdd');
   let qty=null, canBuy=true, price=p.price;
+
+  // Producto digital: siempre disponible (sin stock). Badge de descarga y a comprar.
+  if(p.digital){
+    if(priceEl) priceEl.textContent=CLP(p.price);
+    if(badge){ badge.innerHTML='<i data-lucide="download"></i> Descarga digital'; badge.className='pdp-stock ok'; }
+    [buy,add].forEach(b=>{ if(b) b.disabled=false; });
+    if(window.lucide) lucide.createIcons();
+    return;
+  }
 
   if(p.variants.length){
     const v=pdpSelectedVariant();

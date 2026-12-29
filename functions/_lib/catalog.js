@@ -34,6 +34,10 @@ export async function getCatalog(env, opts = {}) {
       };
     });
 
+    // Producto digital: no usa stock ni envío; al pagar se libera la descarga.
+    // La clave R2 (digital_key) es SOLO servidor (nunca se expone al browser).
+    const digital = !!p.digital;
+
     map.set(p.id, {
       id: p.id,
       product_title: p.product_title || '',
@@ -41,6 +45,9 @@ export async function getCatalog(env, opts = {}) {
       image_url: p.image_url || '',
       price,
       stock: p.stock != null ? Number(p.stock) : null, // fallback simple
+      digital,
+      digital_key: digital ? String(p.digitalKey || '').trim() : '',
+      digital_filename: digital ? String(p.digitalFilename || '').trim() : '',
       // Peso y dimensiones para cotizar el envío. Si faltan, shipping-quote usa
       // un peso y una caja por defecto.
       peso_gramos: numOrNull(p.peso_gramos),
@@ -101,7 +108,11 @@ export function priceCart(items, catalog) {
     lines.push({
       id: p.id, key, product_title: p.product_title, variant_label: label,
       size: attrs.size, color: attrs.color, design: attrs.design,
-      qty, unit_price: unitPrice, line_total: unitPrice * qty
+      qty, unit_price: unitPrice, line_total: unitPrice * qty,
+      // Marca digital + clave R2 (solo servidor; se guarda en la orden en KV).
+      digital: !!p.digital,
+      digital_key: p.digital ? p.digital_key : '',
+      digital_filename: p.digital ? p.digital_filename : '',
     });
     amount += unitPrice * qty;
   }

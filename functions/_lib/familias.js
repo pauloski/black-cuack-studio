@@ -179,6 +179,9 @@ export function contentTypeFor(key) {
     mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v',
     webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
     json: 'application/json; charset=utf-8', zip: 'application/zip',
+    // Formatos típicos de un producto digital (descarga).
+    pdf: 'application/pdf', epub: 'application/epub+zip', mp3: 'audio/mpeg',
+    svg: 'image/svg+xml', gif: 'image/gif',
   }[ext] || 'application/octet-stream';
 }
 

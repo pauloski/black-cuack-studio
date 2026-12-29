@@ -15,6 +15,7 @@ export const CATALOG_GROQ =
   '*[_type=="product"]|order(sku asc){' +
   '"id":sku,"product_title":title,"description":description,category,price,stock,' +
   '"image_url":image.asset->url,"image_views":imageViews[].asset->url,details,' +
+  'digital,"digitalKey":digitalKey,"digitalFilename":digitalFilename,' +
   '"peso_gramos":weightGrams,"alto_cm":heightCm,"ancho_cm":widthCm,"largo_cm":lengthCm,' +
   '"variants":variants[]->{size,color,design,price,stock}}';
 

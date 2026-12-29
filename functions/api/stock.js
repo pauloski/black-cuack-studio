@@ -28,6 +28,15 @@ export async function onRequest({ request, env }) {
     const product = catalog.get(productId);
     if (!product) return json({ error: 'Producto no encontrado.' }, 404);
 
+    /* Producto digital: no usa stock (es ilimitado). Devolvemos qty null (=
+       "disponible, sin tope") SIN sembrar nada en D1. Así la PDP lo deja comprar. */
+    if (product.digital) {
+      return new Response(
+        JSON.stringify({ product: productId, simple: true, digital: true, variants: [{ key: '', size: '', color: '', design: '', qty: null }] }),
+        { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=15' } }
+      );
+    }
+
     // Siembra idempotente: solo inserta SKU nuevos, respeta lo que ya vive en D1.
     await lazySeed(env.ORDERS_DB, productId, seedUnits(product));
 

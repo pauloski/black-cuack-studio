@@ -37,6 +37,9 @@ function toFrontend(p) {
     stock: p.stock != null ? Number(p.stock) : null,
     image_url: p.image_url || '',                 // URL base de Sanity (el frontend añade ?w&fm)
     image_views: (p.image_views || []).filter(Boolean),
+    // Producto digital: el frontend lo usa para rotular y saltar el envío. La clave
+    // R2 (digitalKey) NUNCA se expone aquí — vive solo del lado servidor.
+    digital: !!p.digital,
     detalles_html: portableTextToHtml(p.details), // ya listo para inyectar
     variants: (p.variants || []).map((v) => ({
       size: v.size || '',

@@ -62,9 +62,83 @@
     icons();
   }
 
+  // --- Descargas de productos digitales (email + nº de orden → /api/download/grant) ---
+  function downloadsCardHTML() {
+    return '<div class="sg-card" id="sgDl" style="margin-top:18px">' +
+      '<div class="sg-badge"><i data-lucide="download"></i> Descargas</div>' +
+      '<h2 class="sg-h" style="font-size:1.15rem">Tus archivos digitales</h2>' +
+      '<p class="sg-sub">Ingresa el <b>email</b> con el que compraste para ver tus descargas. El enlace dura <b>72 horas</b> y permite hasta <b>5 descargas</b> por archivo.</p>' +
+      '<div class="sg-search">' +
+        '<input id="sgDlEmail" type="email" placeholder="tu@email.com" autocomplete="email" spellcheck="false">' +
+        '<button class="sg-btn" id="sgDlGo"><i data-lucide="unlock"></i> Ver mis descargas</button>' +
+      '</div>' +
+      '<div id="sgDlMsg" style="font-size:.86rem;margin-top:10px"></div>' +
+      '<div id="sgDlList" style="margin-top:4px"></div>' +
+    '</div>';
+  }
+
+  function wireDownloads(order) {
+    var emailEl = document.getElementById('sgDlEmail');
+    var goEl = document.getElementById('sgDlGo');
+    var msgEl = document.getElementById('sgDlMsg');
+    var listEl = document.getElementById('sgDlList');
+    if (!emailEl || !goEl) return;
+
+    function setMsg(t, err) {
+      msgEl.innerHTML = t ? '<span style="color:' + (err ? '#e5484d' : '#2b8a3e') + ';font-weight:600">' + esc(t) + '</span>' : '';
+    }
+    async function post(body) {
+      var res = await fetch('/api/download/grant', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      var d = await res.json().catch(function () { return null; });
+      return { res: res, d: d };
+    }
+    function itemHTML(it) {
+      var meta = it.available ? ('Descargas restantes: ' + it.remaining) : 'No disponible (caducó o sin cupo)';
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #eee">' +
+        '<div><div style="font-weight:600">' + esc(it.title) + '</div>' +
+        '<div style="font-size:.8rem;color:#9a9a9a">' + esc(it.filename) + ' · ' + esc(meta) + '</div></div>' +
+        (it.available ? '<button class="sg-btn" data-dl="' + esc(it.productId) + '"><i data-lucide="download"></i> Descargar</button>' : '') +
+      '</div>';
+    }
+    async function list() {
+      var email = (emailEl.value || '').trim().toLowerCase();
+      if (!email) { setMsg('Ingresa tu email.', true); return; }
+      goEl.disabled = true; setMsg('Buscando…');
+      try {
+        var r = await post({ order: order, email: email });
+        if (!r.d || !r.d.ok) { setMsg((r.d && r.d.error) || 'No pudimos ver tus descargas.', true); listEl.innerHTML = ''; return; }
+        setMsg('');
+        listEl.innerHTML = r.d.items.map(itemHTML).join('');
+        icons();
+        [].forEach.call(listEl.querySelectorAll('[data-dl]'), function (btn) {
+          btn.addEventListener('click', function () { getOne(email, btn.getAttribute('data-dl'), btn); });
+        });
+      } catch (e) { setMsg('Error de red. Reintenta.', true); }
+      finally { goEl.disabled = false; }
+    }
+    async function getOne(email, productId, btn) {
+      btn.disabled = true;
+      var old = btn.innerHTML; btn.innerHTML = '<i data-lucide="loader"></i> Generando…'; icons();
+      try {
+        var r = await post({ order: order, email: email, productId: productId });
+        if (!r.d || !r.d.ok) { setMsg((r.d && r.d.error) || 'No se pudo generar el enlace.', true); btn.disabled = false; btn.innerHTML = old; icons(); return; }
+        window.location.href = r.d.url; // dispara la descarga
+        setMsg('Descarga iniciada. Si no parte sola, revisa tu carpeta de descargas.');
+        setTimeout(list, 1500); // refresca el cupo restante
+      } catch (e) { setMsg('Error de red. Reintenta.', true); btn.disabled = false; btn.innerHTML = old; icons(); }
+    }
+    goEl.addEventListener('click', list);
+    emailEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') list(); });
+  }
+
   function renderOrder(d) {
     var cancelled = d.fulfillment === 'cancelado';
     var pendingPay = d.pago !== 'paid';
+    var digitalOnly = !!d.digital_only;                      // carrito 100% digital
+    var paidDigital = digitalOnly && !pendingPay && !cancelled;
+    var showDl = !!d.digital && d.pago === 'paid' && !cancelled; // hay descargas que mostrar
     var eta = etaText(d.entrega);
     var itemsTxt = (d.items || []).map(function (i) {
       return esc(i.title) + (i.variant ? ' (' + esc(i.variant) + ')' : '') + ' ×' + i.qty;
@@ -72,16 +146,21 @@
 
     var head =
       '<div class="sg-badge' + (cancelled ? ' cancel' : '') + '">' +
-        '<i data-lucide="' + (cancelled ? 'x-circle' : 'package') + '"></i> ' +
-        esc(d.fulfillmentLabel || (pendingPay ? 'Pendiente de pago' : 'En preparación')) + '</div>' +
+        '<i data-lucide="' + (cancelled ? 'x-circle' : paidDigital ? 'check-circle' : 'package') + '"></i> ' +
+        esc(cancelled ? (d.fulfillmentLabel || 'Cancelado')
+          : pendingPay ? 'Pendiente de pago'
+          : paidDigital ? 'Pagado'
+          : (d.fulfillmentLabel || 'En preparación')) + '</div>' +
       '<h1 class="sg-h">Orden <span class="sg-order-code">' + esc(d.order) + '</span></h1>' +
       '<p class="sg-sub">' + (cancelled
         ? 'Este pedido fue cancelado o no se completó el pago.'
         : pendingPay
           ? 'Estamos esperando la confirmación del pago.'
-          : 'Sigue el avance de tu pedido acá.') + '</p>';
+          : paidDigital
+            ? 'Tu pago fue aprobado. Descarga tus archivos más abajo.'
+            : 'Sigue el avance de tu pedido acá.') + '</p>';
 
-    var progress = (cancelled || pendingPay) ? '' : stepsHTML(d.fulfillment);
+    var progress = (cancelled || pendingPay || digitalOnly) ? '' : stepsHTML(d.fulfillment);
 
     var retiro = d.metodo === 'retiro_punto';
     var courierName = d.courierLabel || 'el courier';
@@ -107,10 +186,12 @@
 
     app.innerHTML = '<div class="sg-card">' + head + progress +
       (rows ? '<div class="sg-info">' + rows + '</div>' : '') + track +
-      (!cancelled && !pendingPay ? '<p class="sg-note">' + esc(nota) + '</p>' : '') +
+      (!cancelled && !pendingPay && !digitalOnly ? '<p class="sg-note">' + esc(nota) + '</p>' : '') +
       '<div style="margin-top:20px"><a class="sg-btn ghost" href="seguimiento.html"><i data-lucide="search"></i> Buscar otra orden</a></div>' +
-    '</div>';
+    '</div>' +
+    (showDl ? downloadsCardHTML() : '');
     icons();
+    if (showDl) wireDownloads(d.order);
   }
 
   async function load(code) {

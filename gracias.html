@@ -29,7 +29,7 @@
       <div class="vic"><i data-lucide="package"></i></div>
       <h3>Orden <span id="ghOrder">—</span></h3>
       <p id="ghDetail">Estamos verificando el estado de tu transacción.</p>
-      <p style="margin-top:12px"><strong>Despacho:</strong> a domicilio con Chilexpress — el envío ya está pagado. Cuando despachemos, recibirás el número de seguimiento.</p>
+      <p style="margin-top:12px" id="ghShip"><strong>Despacho:</strong> a domicilio con Chilexpress — el envío ya está pagado. Cuando despachemos, recibirás el número de seguimiento.</p>
       <div style="margin-top:18px;display:flex;gap:12px;flex-wrap:wrap">
         <a id="ghTrack" class="btn" href="#" data-hover style="display:none"><i data-lucide="truck"></i> Seguir mi pedido</a>
         <a class="btn secondary" href="tienda.html" data-hover><i data-lucide="shopping-bag"></i> Volver a la tienda</a>
@@ -94,6 +94,23 @@
     var track = document.getElementById('ghTrack');
     track.href = 'seguimiento.html?order=' + encodeURIComponent(order);
     track.style.display = '';
+
+    /* ¿La orden tiene productos digitales? Ajusta el copy y el CTA. La descarga
+       real se revela en seguimiento.html pidiendo email + nº de orden. */
+    fetch('/api/order/status?order=' + encodeURIComponent(order))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok || !d.digital) return;
+        track.innerHTML = '<i data-lucide="download"></i> Ver mis descargas';
+        var ship = document.getElementById('ghShip');
+        if (ship) ship.innerHTML = d.digital_only
+          ? '<strong>Descarga digital:</strong> tus archivos quedan disponibles al instante. Pulsa “Ver mis descargas” e ingresa el email de tu compra.'
+          : '<strong>Incluye descarga digital:</strong> además del despacho físico, pulsa “Ver mis descargas” para obtener tus archivos.';
+        document.getElementById('ghDetail').textContent =
+          'Tu pago fue aprobado. Tus descargas están listas (válidas 72 h, hasta 5 bajadas por archivo).';
+        if (window.lucide) lucide.createIcons();
+      })
+      .catch(function () { /* si falla, queda el copy físico por defecto */ });
   }
 
   /* Solo vaciamos el carrito con un pago aprobado. Si quedó pendiente, rechazado
