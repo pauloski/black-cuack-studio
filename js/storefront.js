@@ -512,8 +512,8 @@ function productCard(p){
   return `<a class="product" href="${productHref(p.id)}" data-cat="${p.cat}" aria-label="${p.name}">
     <div class="art">
       <span class="line-badge ${catClass(p.cat)}">${p.cat}</span>
-      ${p.digital?'<span class="stock-flag" style="background:#6b4de6;color:#fff"><i data-lucide="download" style="width:13px;height:13px"></i> Digital</span>':(p.stock===0?'<span class="stock-flag out">Agotado</span>':'')}
-      <img src="${p.images[0]}" alt="${p.name}" loading="lazy">
+      ${p.digital?'<span class="stock-flag digital"><i data-lucide="download"></i> Digital</span>':(p.stock===0?'<span class="stock-flag out">Agotado</span>':'')}
+      ${(p.images&&p.images[0])?`<img src="${p.images[0]}" alt="${p.name}" loading="lazy">`:`<i data-lucide="${p.digital?'file-down':'image'}" class="art-ph"></i>`}
       <span class="card-cta">Ver producto</span>
     </div>
     <div class="body">

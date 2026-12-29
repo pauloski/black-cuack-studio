@@ -94,11 +94,51 @@
       var d = await res.json().catch(function () { return null; });
       return { res: res, d: d };
     }
+    // Formatea el tiempo restante de la ventana de 72 h (va descontando en vivo).
+    function fmtLeft(ms) {
+      if (ms <= 0) return null;
+      var s = Math.floor(ms / 1000);
+      var d = Math.floor(s / 86400); s -= d * 86400;
+      var h = Math.floor(s / 3600); s -= h * 3600;
+      var m = Math.floor(s / 60); s -= m * 60;
+      if (d > 0) return d + 'd ' + h + 'h ' + m + 'm';
+      if (h > 0) return h + 'h ' + m + 'm ' + s + 's';
+      return m + 'm ' + s + 's';
+    }
+    var ticker = null;
+    function startTicker() {
+      if (ticker) { clearInterval(ticker); ticker = null; }
+      function tick() {
+        var now = Date.now(), any = false;
+        [].forEach.call(listEl.querySelectorAll('[data-exp]'), function (el) {
+          any = true;
+          var exp = parseInt(el.getAttribute('data-exp'), 10) || 0;
+          var left = fmtLeft(exp - now);
+          if (left) { el.textContent = 'expira en ' + left; }
+          else {
+            el.textContent = 'caducado'; el.style.color = '#e5484d';
+            var row = el.closest('.sg-dl-row');
+            if (row) { var b = row.querySelector('[data-dl]'); if (b) { b.disabled = true; b.style.opacity = '.5'; } }
+          }
+        });
+        if (!any && ticker) { clearInterval(ticker); ticker = null; }
+      }
+      tick();
+      ticker = setInterval(tick, 1000);
+    }
     function itemHTML(it) {
-      var meta = it.available ? ('Descargas restantes: ' + it.remaining) : 'No disponible (caducó o sin cupo)';
-      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #eee">' +
+      var exp = it.expiresAt ? Date.parse(it.expiresAt) : 0;
+      var counter = it.max ? ('<b>' + it.remaining + '</b> de ' + it.max + ' descargas') : ('Descargas restantes: ' + it.remaining);
+      var meta;
+      if (it.available) {
+        meta = '<i data-lucide="download" style="width:13px;height:13px;vertical-align:-2px"></i> ' + counter +
+          ' &nbsp;·&nbsp; <i data-lucide="clock" style="width:13px;height:13px;vertical-align:-2px"></i> <span data-exp="' + exp + '">…</span>';
+      } else {
+        meta = 'No disponible (caducó o sin cupo)';
+      }
+      return '<div class="sg-dl-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #eee">' +
         '<div><div style="font-weight:600">' + esc(it.title) + '</div>' +
-        '<div style="font-size:.8rem;color:#9a9a9a">' + esc(it.filename) + ' · ' + esc(meta) + '</div></div>' +
+        '<div style="font-size:.8rem;color:#9a9a9a">' + esc(it.filename) + ' · ' + meta + '</div></div>' +
         (it.available ? '<button class="sg-btn" data-dl="' + esc(it.productId) + '"><i data-lucide="download"></i> Descargar</button>' : '') +
       '</div>';
     }
@@ -112,6 +152,7 @@
         setMsg('');
         listEl.innerHTML = r.d.items.map(itemHTML).join('');
         icons();
+        startTicker();
         [].forEach.call(listEl.querySelectorAll('[data-dl]'), function (btn) {
           btn.addEventListener('click', function () { getOne(email, btn.getAttribute('data-dl'), btn); });
         });

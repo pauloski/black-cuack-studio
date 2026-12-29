@@ -149,6 +149,8 @@ export async function listDownloads(env, order, email) {
       title: ent.title || id,
       filename: ent.filename || 'descarga',
       remaining,
+      used: ent.used || 0,
+      max: ent.max || 0,
       expiresAt: new Date(ent.exp * 1000).toISOString(),
       available: !expired && remaining > 0,
     });

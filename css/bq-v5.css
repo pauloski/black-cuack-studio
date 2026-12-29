@@ -594,6 +594,11 @@ section.block{padding:clamp(64px,9vw,120px) 0}
 .line-badge.art{background:var(--color-white);color:var(--color-dark);box-shadow:var(--shadow-soft)}
 /* sold-out flag on card */
 .product .stock-flag.out{position:absolute;top:12px;right:12px;font-family:var(--font-mono);font-weight:700;font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;background:var(--color-dark);color:#fff;padding:5px 10px;border-radius:100px;z-index:2}
+/* flag "Digital" en la tarjeta: arriba-derecha, no choca con el badge de categoría */
+.product .stock-flag.digital{position:absolute;top:12px;right:12px;z-index:2;display:inline-flex;align-items:center;gap:4px;font-family:var(--font-mono);font-weight:700;font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;background:#6b4de6;color:#fff;padding:5px 10px;border-radius:100px}
+.product .stock-flag.digital svg{width:13px;height:13px}
+/* placeholder cuando el producto no tiene imagen (p.ej. digital sin portada) */
+.product .art-ph{width:62%!important;height:62%!important;color:var(--color-mid,#b8b8b8);opacity:.55}
 /* CTA que aparece al pasar el mouse (estilo Puma "COMPRAR") */
 .product .card-cta{position:absolute;left:50%;bottom:14px;transform:translate(-50%,8px);opacity:0;
   font-family:var(--font-title);font-weight:700;font-size:.78rem;letter-spacing:.03em;
