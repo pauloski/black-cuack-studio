@@ -1,28 +1,23 @@
 /* GET /api/catalog
-   Proxy del catálogo de Contentful (CDA) CACHEADO EN EL EDGE, para el storefront.
+   Catálogo desde Sanity (dataset público) CACHEADO EN EL EDGE, para el storefront.
 
-   Por qué existe: el frontend leía Contentful directo en cada carga de página
-   (`cache: 'no-store'` en js/api.js), gastando 1 llamada CDA por visita. Con
-   publicidad, ese patrón escala 1:1 con el tráfico y se come el cupo Free de
-   100K llamadas/mes de Contentful. Esta Function lo sirve desde el edge de
-   Cloudflare, colapsando N visitas en ~1 llamada a Contentful por minuto por
-   ubicación del edge.
+   JAMstack: el frontend estático pega acá; esta Function colapsa N visitas en
+   ~1 lectura a la CDN de Sanity por minuto por colo, y entrega los datos ya
+   normalizados (imágenes resueltas, variantes planas, `details` convertido a
+   HTML) para que js/api.js casi no tenga que mapear.
 
    Dos capas de caché:
-     1. Cache API (`caches.default`): cacheamos NUESTRA respuesta en el edge. En un
-        HIT la Function retorna sin siquiera llamar a Contentful. Observable por el
-        header `x-bq-cache: HIT|MISS`.
-     2. `cf.cacheEverything` sobre la subrequest a Contentful: segunda red por si la
-        Cache API está fría en ese colo.
+     1. Cache API (`caches.default`): cacheamos NUESTRA respuesta. En un HIT la
+        Function retorna sin tocar Sanity. Observable por `x-bq-cache: HIT|MISS`.
+     2. `cf.cacheEverything` sobre la subrequest a Sanity (en _lib/sanity.js).
 
-   Devuelve el JSON CRUDO de la CDA (items + includes.Asset + includes.Entry) tal
-   cual, para que js/api.js siga haciendo su mapeo (imágenes WebP, variantes, rich
-   text) SIN cambios. La respuesta de la CDA no incluye el token → seguro reenviarla. */
+   El dataset es PÚBLICO y de solo lectura → la respuesta no lleva secretos. */
 
-const CDN = 'https://cdn.contentful.com';
-const TTL = 300; // s (5 min). El catálogo cambia rara vez; un cambio de precio/texto
-                 // en Contentful tarda hasta 5 min en verse. El stock EN VIVO NO se ve
-                 // afectado (va por /api/stock, con su propia caché de 15 s).
+import { fetchCatalog } from '../_lib/sanity.js';
+import { portableTextToHtml } from '../_lib/portable-text.js';
+
+const TTL = 300; // s (5 min). El catálogo cambia rara vez. El stock EN VIVO va por
+                 // /api/stock (caché propia de 15 s) y NO se ve afectado.
 
 function err(msg, status) {
   return new Response(JSON.stringify({ error: msg }), {
@@ -31,15 +26,37 @@ function err(msg, status) {
   });
 }
 
+// Producto de Sanity → objeto que espera el frontend (js/api.js / storefront.js).
+function toFrontend(p) {
+  return {
+    id: p.id,
+    product_title: p.product_title || '',
+    descripcion: p.description || '',
+    category: p.category || '',
+    price: Math.round(Number(p.price) || 0),
+    stock: p.stock != null ? Number(p.stock) : null,
+    image_url: p.image_url || '',                 // URL base de Sanity (el frontend añade ?w&fm)
+    image_views: (p.image_views || []).filter(Boolean),
+    detalles_html: portableTextToHtml(p.details), // ya listo para inyectar
+    variants: (p.variants || []).map((v) => ({
+      size: v.size || '',
+      color: v.color || '',
+      design: v.design || '',
+      price: Math.round(Number(v.price != null ? v.price : p.price) || 0),
+      initial_stock: v.stock != null ? Number(v.stock) : null,
+    })),
+  };
+}
+
 export async function onRequest(context) {
   const { request, env, waitUntil } = context;
   if (request.method !== 'GET') return err('Método no permitido.', 405);
 
-  // Clave de caché normalizada: misma para todos los visitantes (ignora su query/headers).
+  // Clave de caché normalizada: misma para todos los visitantes.
   const cache = caches.default;
   const cacheKey = new Request(new URL('/api/catalog', request.url).toString(), { method: 'GET' });
 
-  // Capa 1: ¿ya está en el edge? Si sí, no tocamos Contentful.
+  // Capa 1: ¿ya está en el edge? Si sí, no tocamos Sanity.
   const cached = await cache.match(cacheKey);
   if (cached) {
     const hit = new Response(cached.body, cached);
@@ -47,45 +64,20 @@ export async function onRequest(context) {
     return hit;
   }
 
-  const space = env.CONTENTFUL_SPACE_ID;
-  const token = env.CONTENTFUL_ACCESS_TOKEN;
-  const environment = env.CONTENTFUL_ENVIRONMENT || 'master';
-  const contentType = env.CONTENTFUL_CONTENT_TYPE || 'product';
-
-  if (!space || !token) {
-    console.error('[catalog] faltan CONTENTFUL_SPACE_ID / CONTENTFUL_ACCESS_TOKEN.');
-    return err('Catálogo no disponible.', 503);
-  }
-
-  // Mismos parámetros que pedía js/api.js: include=2 resuelve variants y assets.
-  const url =
-    CDN + '/spaces/' + space + '/environments/' + environment +
-    '/entries?access_token=' + encodeURIComponent(token) +
-    '&content_type=' + encodeURIComponent(contentType) +
-    '&include=2&limit=100&order=fields.id';
-
   try {
-    // Capa 2: cacheEverything cachea también la subrequest en el edge.
-    const res = await fetch(url, { cf: { cacheTtl: TTL, cacheEverything: true } });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => '');
-      console.error('[catalog] Contentful ' + res.status + ': ' + detail.slice(0, 200));
-      return err('No pudimos leer el catálogo.', 502);
-    }
-    const body = await res.text(); // reenvía el JSON crudo, sin re-parsear
+    const products = await fetchCatalog(env); // GROQ a la CDN de Sanity (cacheEverything)
+    const body = JSON.stringify({ products: products.map(toFrontend) });
     const response = new Response(body, {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        // s-maxage controla el TTL en la Cache API y en downstream; max-age, el navegador.
         'Cache-Control': 'public, max-age=' + TTL + ', s-maxage=' + TTL,
         'x-bq-cache': 'MISS',
       },
     });
-    // Guarda en el edge sin bloquear la respuesta al visitante.
     waitUntil(cache.put(cacheKey, response.clone()));
     return response;
   } catch (e) {
     console.error('[catalog]', e.message);
-    return err('Error consultando el catálogo.', 500);
+    return err('No pudimos leer el catálogo.', 502);
   }
 }
