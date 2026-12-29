@@ -69,6 +69,26 @@ export async function verifyDownloadToken(secret, token) {
   return { order: String(data.o), productId: String(data.p), exp: data.exp };
 }
 
+/* Token de ACCESO (link mágico del correo): autoriza ver/descargar TODA la orden
+   sin reingresar el email, porque recibir el correo ya prueba la posesión del
+   buzón. payload = { o: orden, exp }. Firmado igual que el de descarga. */
+export async function signAccessToken(secret, { order, exp }) {
+  const payload = b64urlEncode(JSON.stringify({ o: order, exp }));
+  const sig = await hmacHex(secret, payload);
+  return payload + '.' + sig;
+}
+export async function verifyAccessToken(secret, token) {
+  if (!secret || !token || token.indexOf('.') < 0) return null;
+  const [payload, sig] = token.split('.');
+  const expected = await hmacHex(secret, payload);
+  if (!timingSafeEqualHex(sig, expected)) return null;
+  let data;
+  try { data = JSON.parse(b64urlDecode(payload)); } catch { return null; }
+  if (!data || !data.o || !data.exp) return null;
+  if (data.exp < nowSec()) return null;
+  return { order: String(data.o) };
+}
+
 // Nombre de descarga seguro para la cabecera Content-Disposition.
 function safeFilename(name, fallback) {
   const n = String(name || '').trim() || fallback || 'descarga';

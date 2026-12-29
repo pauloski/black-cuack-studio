@@ -8,6 +8,7 @@
 import { flowGet, FLOW_STATUS } from '../../_lib/flow.js';
 import { commitCart, releaseCart } from '../../_lib/stock.js';
 import { createEntitlements } from '../../_lib/digital.js';
+import { sendDownloadEmail, emailConfigured } from '../../_lib/email.js';
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -87,6 +88,23 @@ export async function onRequest(context) {
     }
   }
 
+  /* Correo con el link de descarga (idempotente: una sola vez por orden, solo si
+     tiene líneas digitales). NUNCA hace fallar el webhook: si el correo no está
+     configurado o falla, se deja download_email_sent en false y se reintenta en
+     el próximo callback de Flow. */
+  let emailSent = !!record?.download_email_sent;
+  if (paid && record && !record.download_email_sent && emailConfigured(env) &&
+      (record.lines || []).some((l) => l && l.digital)) {
+    // Optimista: marcamos enviado para no reintentar, y mandamos en SEGUNDO PLANO
+    // (waitUntil) para no sumar latencia a la respuesta <15 s que espera Flow.
+    emailSent = true;
+    context.waitUntil(
+      sendDownloadEmail(env, record)
+        .then((r) => { if (!r || !r.ok) console.error('[flow/confirm] email no enviado', record.commerceOrder, r && r.error); })
+        .catch((e) => console.error('[flow/confirm] email', record.commerceOrder, e.message))
+    );
+  }
+
   if (env.ORDERS_KV) {
     await env.ORDERS_KV.put(
       'order:' + token,
@@ -103,6 +121,7 @@ export async function onRequest(context) {
         flowOrder: payment?.flowOrder ?? record?.flowOrder ?? null,
         payer: payment?.payer ?? null,
         stock_state: stockState,
+        download_email_sent: emailSent,
         confirmed_at: new Date().toISOString()
       }),
       { expirationTtl: 60 * 60 * 24 * 90 }

@@ -142,28 +142,47 @@
         (it.available ? '<button class="sg-btn" data-dl="' + esc(it.productId) + '"><i data-lucide="download"></i> Descargar</button>' : '') +
       '</div>';
     }
+    // Autorización: {access} del LINK MÁGICO del correo (?k=), o {email} tecleado.
+    var accessTok = '';
+    try { accessTok = new URLSearchParams(location.search).get('k') || ''; } catch (e) { accessTok = ''; }
+    var auth = null;
+
+    function showEmailForm(note) {
+      var s = emailEl.closest('.sg-search'); if (s) s.style.display = '';
+      var sub = document.querySelector('#sgDl .sg-sub');
+      if (sub && note) sub.textContent = note;
+    }
     async function list() {
-      var email = (emailEl.value || '').trim().toLowerCase();
-      if (!email) { setMsg('Ingresa tu email.', true); return; }
+      if (accessTok) {
+        auth = { access: accessTok };
+      } else {
+        var email = (emailEl.value || '').trim().toLowerCase();
+        if (!email) { setMsg('Ingresa tu email.', true); return; }
+        auth = { email: email };
+      }
       goEl.disabled = true; setMsg('Buscando…');
       try {
-        var r = await post({ order: order, email: email });
-        if (!r.d || !r.d.ok) { setMsg((r.d && r.d.error) || 'No pudimos ver tus descargas.', true); listEl.innerHTML = ''; return; }
+        var r = await post(Object.assign({ order: order }, auth));
+        if (!r.d || !r.d.ok) {
+          // Si el link mágico falló (caducó/ inválido), volvemos a pedir el email.
+          if (accessTok) { accessTok = ''; showEmailForm('Ingresa el email con el que compraste para ver tus descargas.'); }
+          setMsg((r.d && r.d.error) || 'No pudimos ver tus descargas.', true); listEl.innerHTML = ''; return;
+        }
         setMsg('');
         listEl.innerHTML = r.d.items.map(itemHTML).join('');
         icons();
         startTicker();
         [].forEach.call(listEl.querySelectorAll('[data-dl]'), function (btn) {
-          btn.addEventListener('click', function () { getOne(email, btn.getAttribute('data-dl'), btn); });
+          btn.addEventListener('click', function () { getOne(btn.getAttribute('data-dl'), btn); });
         });
       } catch (e) { setMsg('Error de red. Reintenta.', true); }
       finally { goEl.disabled = false; }
     }
-    async function getOne(email, productId, btn) {
+    async function getOne(productId, btn) {
       btn.disabled = true;
       var old = btn.innerHTML; btn.innerHTML = '<i data-lucide="loader"></i> Generando…'; icons();
       try {
-        var r = await post({ order: order, email: email, productId: productId });
+        var r = await post(Object.assign({ order: order, productId: productId }, auth));
         if (!r.d || !r.d.ok) { setMsg((r.d && r.d.error) || 'No se pudo generar el enlace.', true); btn.disabled = false; btn.innerHTML = old; icons(); return; }
         window.location.href = r.d.url; // dispara la descarga
         setMsg('Descarga iniciada. Si no parte sola, revisa tu carpeta de descargas.');
@@ -172,6 +191,14 @@
     }
     goEl.addEventListener('click', list);
     emailEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') list(); });
+
+    // LINK MÁGICO: con ?k=, autentica y abre las descargas sin pedir email.
+    if (accessTok) {
+      var sForm = emailEl.closest('.sg-search'); if (sForm) sForm.style.display = 'none';
+      var sub0 = document.querySelector('#sgDl .sg-sub');
+      if (sub0) sub0.textContent = 'Tus archivos están listos. El acceso dura 72 h y permite 5 descargas por archivo.';
+      list();
+    }
   }
 
   function renderOrder(d) {
