@@ -298,6 +298,18 @@ export async function getApoderado(db, id) {
   return db.prepare('SELECT * FROM apoderados WHERE id = ?').bind(id).first();
 }
 
+/* Cupo usado de un taller "evento", contado en NIÑOS activos (no familias):
+   suma los alumnos activos de todas las membresías activas del taller. */
+export async function cuposEvento(db, tallerId) {
+  const r = await db.prepare(
+    `SELECT COUNT(*) n FROM membresia_alumnos ma
+     JOIN membresias m ON m.id = ma.membresia_id AND m.activo = 1
+     JOIN alumnos al ON al.id = ma.alumno_id AND al.activo = 1
+     WHERE m.taller_id = ?`
+  ).bind(tallerId).first();
+  return r?.n || 0;
+}
+
 /* Alta/edición de un apoderado GLOBAL y su set de hijos.
    `ap` = { nombre, email, telefono?, rut?, activo?, alumnos: [{nombre, curso?}] }.
    Los hijos no listados quedan inactivos (no se borran → conserva historial/membresías). */

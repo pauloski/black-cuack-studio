@@ -112,14 +112,26 @@ export async function onRequest({ request, env }) {
   const waGrupo = body?.wa_grupo ? String(body.wa_grupo).trim() : null;
   const waNumero = body?.wa_numero ? String(body.wa_numero).trim() : null;
   const mensajes = body?.mensajes ? JSON.stringify(parseMensajes(body.mensajes)) : null;
+  // Campos de taller "evento" (pago único). Un evento es un taller con mes_inicio==mes_fin.
+  const tipo = body?.tipo === 'evento' ? 'evento' : 'mensual';
+  const fechaDesc = body?.fecha_desc ? String(body.fecha_desc).trim() : null;
+  const lugar = body?.lugar ? String(body.lugar).trim() : null;
+  const descripcion = body?.descripcion ? String(body.descripcion).trim() : null;
+  const posInt = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : null; };
+  const cupoMin = posInt(body?.cupo_min);
+  const cupoMax = posInt(body?.cupo_max);
+  const inscAbierta = body?.inscripcion_abierta === false ? 0 : 1;
   await db.prepare(
-    `INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, wa_grupo, wa_numero, mensajes, activo, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+    `INSERT INTO talleres (id, nombre, mes_inicio, mes_fin, monto, dia_vencimiento, acepta_beca, wa_grupo, wa_numero, mensajes, activo, tipo, fecha_desc, lugar, descripcion, cupo_min, cupo_max, inscripcion_abierta, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
      ON CONFLICT(id) DO UPDATE SET nombre=excluded.nombre, mes_inicio=excluded.mes_inicio,
        mes_fin=excluded.mes_fin, monto=excluded.monto, dia_vencimiento=excluded.dia_vencimiento,
        acepta_beca=excluded.acepta_beca, wa_grupo=excluded.wa_grupo, wa_numero=excluded.wa_numero,
-       mensajes=COALESCE(excluded.mensajes, talleres.mensajes), activo=excluded.activo`
-  ).bind(id, nombre, mesI, mesF, monto, diaV, acepta, waGrupo, waNumero, mensajes, activo, now).run();
+       mensajes=COALESCE(excluded.mensajes, talleres.mensajes), activo=excluded.activo,
+       tipo=excluded.tipo, fecha_desc=excluded.fecha_desc, lugar=excluded.lugar,
+       descripcion=excluded.descripcion, cupo_min=excluded.cupo_min, cupo_max=excluded.cupo_max,
+       inscripcion_abierta=excluded.inscripcion_abierta`
+  ).bind(id, nombre, mesI, mesF, monto, diaV, acepta, waGrupo, waNumero, mensajes, activo, tipo, fechaDesc, lugar, descripcion, cupoMin, cupoMax, inscAbierta, now).run();
 
   // Auto-generar/actualizar cobros con el rango y monto nuevos (lo pagado queda intacto).
   const t = await getTaller(db, id);
