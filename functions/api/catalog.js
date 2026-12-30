@@ -69,7 +69,11 @@ export async function onRequest(context) {
 
   try {
     const products = await fetchCatalog(env); // GROQ a la CDN de Sanity (cacheEverything)
-    const body = JSON.stringify({ products: products.map(toFrontend) });
+    // "Mostrar en la tienda": productos con visible=false NO se listan en la tienda
+    // (p.ej. productos que se venden solo desde una landing). El checkout SÍ los
+    // precia (getCatalog no filtra), así que la compra por landing sigue funcionando.
+    const visibles = products.filter((p) => p.visible !== false);
+    const body = JSON.stringify({ products: visibles.map(toFrontend) });
     const response = new Response(body, {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',

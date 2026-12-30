@@ -42,6 +42,16 @@ export const product = defineType({
       type: 'string',
     }),
     defineField({
+      name: 'visible',
+      title: 'Mostrar en la tienda',
+      type: 'boolean',
+      description:
+        'Si está apagado, el producto NO aparece en el listado de la tienda, pero ' +
+        'sigue comprándose desde su landing (/l/<slug>). Útil para productos ' +
+        'exclusivos de una campaña.',
+      initialValue: true,
+    }),
+    defineField({
       name: 'price',
       title: 'Precio (CLP)',
       type: 'number',
