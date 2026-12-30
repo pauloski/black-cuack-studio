@@ -152,8 +152,8 @@
             </div>
           </div>
 
-          <label for="f-rut">RUT <span style="color:var(--muted);font-weight:400">(opcional)</span></label>
-          <input id="f-rut" name="rut" placeholder="12.345.678-9">
+          <label for="f-rut">RUT del apoderado/a</label>
+          <input id="f-rut" name="rut" placeholder="12.345.678-9" required>
 
           <label style="margin-top:20px">Niños/as a inscribir</label>
           <div id="kids"></div>
@@ -207,6 +207,7 @@
     if (t.fecha_desc) meta.push(['Fechas', esc(t.fecha_desc)]);
     if (t.lugar) meta.push(['Lugar', esc(t.lugar)]);
     meta.push(['Valor por niño/a', clp(t.monto), 'price']);
+    if (t.fecha_limite) meta.push(['Reserva hasta', fmtDate(t.fecha_limite)]);
     $('meta').innerHTML = meta.map(function (m) {
       return '<div><div class="k">' + m[0] + '</div><div class="v ' + (m[2] || '') + '">' + m[1] + '</div></div>';
     }).join('');
@@ -227,6 +228,7 @@
       $('cta').style.display = 'none';
       $('closed-banner').hidden = false;
       if (d.lleno) { $('closed-title').textContent = 'Cupos agotados'; $('closed-msg').textContent = 'Se llenaron los cupos de este taller. Escríbenos para la lista de espera.'; }
+      else if (d.vencida) { $('closed-title').textContent = 'Inscripciones cerradas'; $('closed-msg').textContent = 'El plazo para reservar terminó. Escríbenos y te avisamos de la próxima edición.'; }
       return;
     }
     addKid();
@@ -270,6 +272,8 @@
       var rut = $('f-rut').value.trim();
       if (!nombre) return showErr('Escribe tu nombre.');
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return showErr('Revisa el email.');
+      if (!telefono) return showErr('Déjanos un teléfono de contacto (WhatsApp).');
+      if (!rut || rut.replace(/[^0-9kK]/g, '').length < 7) return showErr('Ingresa el RUT del apoderado/a.');
       var ninos = [];
       var ok = true;
       $('kids').querySelectorAll('.nino').forEach(function (n) {
@@ -302,6 +306,7 @@
     });
   }
 
+  function fmtDate(ymd) { if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return esc(ymd); var MO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']; var d = new Date(ymd + 'T12:00:00'); return d.getDate() + ' de ' + MO[d.getMonth()]; }
   function showErr(m) { var e = $('err'); if (!m) { e.style.display = 'none'; return; } e.textContent = m; e.style.display = 'block'; e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 })();

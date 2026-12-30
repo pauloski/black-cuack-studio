@@ -287,7 +287,7 @@
     }
 
     function tallerModal(t) {
-      const e = t||{ nombre:'', monto:'', dia_vencimiento:5, acepta_beca:0, mes_inicio:'', mes_fin:'', tipo:'mensual', fecha_desc:'', lugar:'', descripcion:'', cupo_min:'', cupo_max:'', inscripcion_abierta:1 };
+      const e = t||{ nombre:'', monto:'', dia_vencimiento:5, acepta_beca:0, mes_inicio:'', mes_fin:'', tipo:'mensual', fecha_desc:'', lugar:'', descripcion:'', cupo_min:'', cupo_max:'', inscripcion_abierta:1, fecha_inicio:'', fecha_fin:'', hora_inicio:'', hora_fin:'', fecha_limite:'' };
       const m = parseMsgs(e.mensajes);
       const esEvento = e.tipo==='evento';
       const secRows = m.secuencia.map((s,i)=>`<label style="margin-top:8px">${esc(s.momento)}</label><textarea id="tSec${i}" rows="2">${esc(s.texto)}</textarea>`).join('');
@@ -316,21 +316,28 @@
         <!-- EVENTO -->
         <div id="grpEvento" style="margin-top:10px; display:none">
           <div class="grid2">
-            <div><label>Mes del evento (YYYY-MM)</label><input id="tMesEv" value="${esEvento?esc(e.mes_inicio):''}" placeholder="2027-01" /></div>
-            <div><label>Lugar (opcional)</label><input id="tLugar" value="${esc(e.lugar||'')}" placeholder="Sala Animakids, Valparaíso" /></div>
+            <div><label>Primer día del taller</label><input type="date" id="tFIni" value="${esEvento?esc(e.fecha_inicio||''):''}" /></div>
+            <div><label>Último día <span style="color:var(--muted);font-weight:400">(si es 1 día, déjalo vacío)</span></label><input type="date" id="tFFin" value="${esEvento?esc(e.fecha_fin||''):''}" /></div>
           </div>
-          <label style="margin-top:10px">Fechas (texto que ve la familia)</label>
-          <input id="tFechaDesc" value="${esc(e.fecha_desc||'')}" placeholder="Sábado 17 y domingo 18 de enero · 10:00–12:00" />
+          <div class="grid2" style="margin-top:10px">
+            <div><label>Hora de inicio</label><input type="time" id="tHIni" value="${esEvento?esc(e.hora_inicio||''):''}" /></div>
+            <div><label>Hora de término</label><input type="time" id="tHFin" value="${esEvento?esc(e.hora_fin||''):''}" /></div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div><label>Cierre de inscripciones <span style="color:var(--muted);font-weight:400">(último día para reservar)</span></label><input type="date" id="tFLim" value="${esEvento?esc(e.fecha_limite||''):''}" /></div>
+            <div><label>Lugar / dirección (opcional)</label><input id="tLugar" value="${esc(e.lugar||'')}" placeholder="Sala Animakids, Valparaíso" /></div>
+          </div>
           <div class="grid2" style="margin-top:10px">
             <div><label>Cupo mínimo (niños)</label><input id="tCupoMin" value="${esc(e.cupo_min||'')}" placeholder="6" /></div>
             <div><label>Cupo máximo (niños)</label><input id="tCupoMax" value="${esc(e.cupo_max||'')}" placeholder="10" /></div>
           </div>
-          <label style="margin-top:10px">Descripción (para la landing)</label>
+          <label style="margin-top:10px">Descripción breve (opcional)</label>
           <textarea id="tDesc" rows="2" placeholder="Dos días de animación, stop motion y creatividad. Materiales incluidos.">${esc(e.descripcion||'')}</textarea>
+          <p class="sub" id="tFechaPrev" style="margin-top:8px"></p>
           <label class="chk" style="margin-top:12px"><input type="checkbox" id="tInsc" ${e.inscripcion_abierta!==0?'checked':''}/> Inscripciones abiertas (la landing acepta reservas)</label>
         </div>
 
-        <details style="margin-top:14px"><summary style="cursor:pointer; color:var(--accent); font-weight:700">Mensajes y WhatsApp</summary>
+        <details id="grpMsgs" style="margin-top:14px"><summary style="cursor:pointer; color:var(--accent); font-weight:700">Mensajes y WhatsApp</summary>
           <p class="sub" style="margin-top:8px">Variables disponibles: <code>{{nombre}}</code> <code>{{mes}}</code> <code>{{fecha}}</code> <code>{{taller}}</code> <code>{{link}}</code></p>
           <div class="grid2" style="margin-top:8px">
             <div><label>Link de invitación del grupo (chat.whatsapp.com/…)</label><input id="tWaGrupo" value="${esc(e.wa_grupo||'')}" placeholder="https://chat.whatsapp.com/XXXX" /></div>
@@ -347,17 +354,41 @@
         <p class="err" id="tErr"></p>
         <button id="tSave" style="margin-top:12px">Guardar taller</button>`, true);
 
+      // Texto de fechas legible (lo que ve la familia), generado desde los selectores.
+      const WD=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+      const MO=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+      const cap=(s)=> s? s.charAt(0).toUpperCase()+s.slice(1): s;
+      const parts=(ymd)=>{ const d=new Date(ymd+'T12:00:00'); return { w:WD[d.getDay()], d:d.getDate(), m:MO[d.getMonth()], mi:d.getMonth() }; };
+      const buildFechaDesc=(fi,ff,hi,hf)=>{
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(fi)) return '';
+        const A=parts(fi); let txt;
+        if(/^\d{4}-\d{2}-\d{2}$/.test(ff) && ff!==fi){
+          const B=parts(ff);
+          txt = A.mi===B.mi ? `${cap(A.w)} ${A.d} y ${B.w} ${B.d} de ${B.m}`
+                            : `${cap(A.w)} ${A.d} de ${A.m} y ${B.w} ${B.d} de ${B.m}`;
+        } else { txt = `${cap(A.w)} ${A.d} de ${A.m}`; }
+        if(hi&&hf) txt += ` · ${hi} a ${hf}`; else if(hi) txt += ` · desde ${hi}`;
+        return txt;
+      };
+      const refreshPrev=()=>{
+        const d = buildFechaDesc($('tFIni').value, $('tFFin').value, $('tHIni').value, $('tHFin').value);
+        $('tFechaPrev').innerHTML = d ? `📅 Así lo verá la familia: <b>${esc(d)}</b>` : '';
+      };
+
       // Alterna los campos según el tipo.
       const applyTipo = ()=>{
         const ev = $('tTipo').value==='evento';
         $('grpMensual').style.display = ev?'none':'grid';
         $('grpEvento').style.display = ev?'block':'none';
+        $('grpMsgs').style.display = ev?'none':'block';   // WhatsApp/recordatorios no aplican a pago único
         $('tMontoLbl').textContent = ev?'Valor por niño/a — pago único (CLP)':'Mensualidad por niño/a (CLP)';
         $('tHelp').innerHTML = ev
           ? 'Evento de pago único (un cobro, no mensual). La inscripción es pública en <b>/verano</b> como reserva; la cuota y el link de pago se generan cuando confirmes el taller.'
           : 'Taller mensual: los cobros se generan solos todos los meses según el rango.';
+        if(ev) refreshPrev();
       };
       $('tTipo').onchange = applyTipo; applyTipo();
+      ['tFIni','tFFin','tHIni','tHFin'].forEach((id)=>{ const el=$(id); if(el) el.addEventListener('input', refreshPrev); });
 
       $('tSave').onclick = async()=>{
         const mensajes = {
@@ -368,10 +399,15 @@
         const payload = { op:'save', id:t?t.id:undefined, nombre:$('tNombre').value, monto:Number($('tMonto').value),
           wa_grupo:$('tWaGrupo').value.trim(), wa_numero:$('tWaNum').value.trim(), mensajes, tipo };
         if(tipo==='evento'){
-          const mes = $('tMesEv').value.trim();
+          const fi=$('tFIni').value, ff=$('tFFin').value, hi=$('tHIni').value, hf=$('tHFin').value, fl=$('tFLim').value;
+          if(!/^\d{4}-\d{2}-\d{2}$/.test(fi)){ $('tErr').textContent='Elige el primer día del taller.'; return; }
+          if(ff && ff<fi){ $('tErr').textContent='El último día no puede ser antes del primero.'; return; }
+          if(fl && fl>fi){ $('tErr').textContent='El cierre de inscripciones debe ser antes (o el mismo día) del taller.'; return; }
+          const mes = fi.slice(0,7);              // una sola cuota: mes_inicio == mes_fin
           payload.mes_inicio = mes; payload.mes_fin = mes;
           payload.dia_vencimiento = 5; payload.acepta_beca = false;
-          payload.fecha_desc = $('tFechaDesc').value.trim();
+          payload.fecha_inicio = fi; payload.fecha_fin = ff||''; payload.hora_inicio = hi||''; payload.hora_fin = hf||''; payload.fecha_limite = fl||'';
+          payload.fecha_desc = buildFechaDesc(fi, ff, hi, hf);
           payload.lugar = $('tLugar').value.trim();
           payload.descripcion = $('tDesc').value.trim();
           payload.cupo_min = Number($('tCupoMin').value)||null;

@@ -35,7 +35,9 @@ export async function onRequest({ request, env }) {
   const rutRaw = ap.rut ? String(ap.rut).trim() : '';
   if (!nombre) return json({ error: 'Falta tu nombre.' }, 400);
   if (!EMAIL_RE.test(email)) return json({ error: 'Revisa el email.' }, 400);
-  if (rutRaw && !isValidRut(rutRaw)) return json({ error: 'El RUT no es válido.' }, 400);
+  if (!telefono) return json({ error: 'Falta el teléfono de contacto.' }, 400);
+  if (!rutRaw) return json({ error: 'Falta el RUT del apoderado/a.' }, 400);
+  if (!isValidRut(rutRaw)) return json({ error: 'El RUT no es válido.' }, 400);
 
   const ninos = (Array.isArray(body?.ninos) ? body.ninos : [])
     .map((n) => ({ nombre: String(n?.nombre || '').trim(), edad: n?.edad != null ? String(n.edad).trim() : '' }))
