@@ -173,7 +173,8 @@
     const KEY = 'bq_pagos_admin';
     let secret = sessionStorage.getItem(KEY) || '';
     let TAB = 'resumen';         // resumen | talleres | apoderados
-    let VIEW = null;             // {type:'taller'|'apoderado', id, periodo?, filtro?}
+    let VIEW = null;             // {type:'taller'|'evento'|'apoderado', id, periodo?, filtro?}
+    let EVENTO_D = null;
 
     const api = (p,o={}) => fetch(p,{ ...o, headers:{ 'x-admin-secret':secret, ...(o.headers||{}) } });
     const post = (p,b) => api(p,{ method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(b) });
@@ -232,6 +233,7 @@
     function setTab(t){ TAB=t; VIEW=null; render(); }
     function render() {
       document.querySelectorAll('.tabs button').forEach((b)=>b.classList.toggle('on', b.dataset.tab===TAB));
+      if(VIEW && VIEW.type==='evento') return renderEvento();
       if(VIEW && VIEW.type==='taller') return renderTaller();
       if(VIEW && VIEW.type==='apoderado') return renderApoderado();
       if(TAB==='resumen') return renderResumen();
@@ -247,7 +249,7 @@
       const g = d.global;
       const talleres = (dt.talleres||[]).map((t)=>`
         <tr>
-          <td><a data-taller="${esc(t.id)}"><b>${esc(t.nombre)}</b></a>${t.activo?'':' <span class="pill pause">Inactivo</span>'}<br><span class="muted" style="font-size:12px">${esc(t.id)}</span></td>
+          <td><a data-taller="${esc(t.id)}" data-tipo="${esc(t.tipo||'mensual')}"><b>${esc(t.nombre)}</b></a>${t.activo?'':' <span class="pill pause">Inactivo</span>'}<br><span class="muted" style="font-size:12px">${esc(t.id)}</span></td>
           <td>${t.tipo==='evento'
             ? `<span class="pill" style="background:#fff2d6;color:#8a6d1a">Evento</span> <span class="muted" style="font-size:12px">${esc(t.fecha_desc||mesAno(t.mes_inicio))}</span>`
             : `${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))} <span class="muted">(${t.meses}m)</span>`}</td>
@@ -258,7 +260,7 @@
           <td>${t.nApoderados}</td>
           <td class="right"><span class="muted">${CLP(t.pagado)}</span> / <b>${CLP(t.pendiente)}</b></td>
           <td><div class="acts">
-            <button class="sm" data-taller="${esc(t.id)}">Abrir</button>
+            <button class="sm" data-taller="${esc(t.id)}" data-tipo="${esc(t.tipo||'mensual')}">Abrir</button>
             <button class="sm ghost" data-dup='${esc(JSON.stringify(t))}'>Duplicar</button>
             <button class="sm danger" data-del="${esc(t.id)}">Eliminar</button>
           </div></td>
@@ -275,7 +277,7 @@
         <div class="rowtop"><h2 style="margin:0">Talleres</h2><button class="plus" id="newTaller">+ Nuevo taller</button></div>
         <table><thead><tr><th>Taller</th><th>Meses</th><th class="right">Mensualidad</th><th class="hide">Config</th><th>Apod.</th><th class="right">Pagado / Pend.</th><th>Acciones</th></tr></thead><tbody>${talleres}</tbody></table>
         <p class="sub" style="margin-top:14px"><a id="demo">Cargar datos de ejemplo</a> <span class="ok-msg" id="demoMsg"></span></p>`;
-      document.querySelectorAll('[data-taller]').forEach((el)=>el.onclick=()=>openTaller(el.dataset.taller));
+      document.querySelectorAll('[data-taller]').forEach((el)=>el.onclick=()=> el.dataset.tipo==='evento' ? openEvento(el.dataset.taller) : openTaller(el.dataset.taller));
       $('newTaller').onclick = ()=>tallerModal(null);
       document.querySelectorAll('button[data-dup]').forEach((b)=>b.onclick=()=>dupTaller(JSON.parse(b.dataset.dup)));
       document.querySelectorAll('button[data-del]').forEach((b)=>b.onclick=async()=>{
@@ -457,6 +459,76 @@
       TALLER_D = d; paintTaller();
     }
     function setSub(s){ VIEW.sub=s; paintTaller(); }
+
+    /* ================= EVENTO (taller de pago único) ================= */
+    function openEvento(id){ VIEW={ type:'evento', id }; render(); }
+    async function renderEvento(){
+      const d = await (await api('/api/pagos/admin/evento?id='+encodeURIComponent(VIEW.id))).json();
+      if(!d.ok){ VIEW=null; return render(); }
+      EVENTO_D = d; paintEvento();
+    }
+    function paintEvento(){
+      const d = EVENTO_D, t = d.taller, minOk = d.alcanzaMinimo;
+      const estado = d.confirmado
+        ? (d.pagados>=d.nFamilias && d.nFamilias>0 ? 'Confirmado · pagos completos' : 'Confirmado · esperando pagos')
+        : (t.inscripcion_abierta ? 'Reservando' : 'Inscripciones cerradas');
+      const rows = (d.reservas||[]).map((r)=>{
+        const est = r.cobro_estado==='paid' ? '<span class="pill ok">Pagado</span>'
+                  : r.cobro_estado ? '<span class="pill warn">Por pagar</span>'
+                  : '<span class="pill pend">Reserva</span>';
+        const pay = r.payLink ? `<a href="${esc(r.payLink)}" target="_blank" rel="noopener">Link de pago</a>` : '';
+        const fono = (r.telefono||'').replace(/[^0-9]/g,'');
+        const wa = fono ? `${pay?' · ':''}<a href="https://wa.me/${esc(fono)}" target="_blank" rel="noopener">WhatsApp</a>` : '';
+        return `<tr>
+          <td><b>${esc(r.nombre)}</b><br><span class="muted" style="font-size:12px">${esc(r.email||'')}${r.rutFmt?' · '+esc(r.rutFmt):''}${r.telefono?' · '+esc(r.telefono):''}</span></td>
+          <td>${esc(r.alumnos||'—')} <span class="muted">(${r.n_alumnos})</span></td>
+          <td>${est}</td>
+          <td style="font-size:12px">${pay}${wa||(pay?'':'<span class="muted">—</span>')}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="4" class="muted">Sin reservas todavía.</td></tr>';
+      $('view').innerHTML = `
+        <a class="back" id="back">← Resumen</a>
+        <div class="rowtop">
+          <div><h2 style="margin:0">${esc(t.nombre)} <span class="pill" style="background:#fff2d6;color:#8a6d1a">Evento</span></h2>
+            <p class="sub">${esc(t.fecha_desc||'')}${t.lugar?' · '+esc(t.lugar):''} · ${CLP(t.monto)}/niño · <b>${esc(estado)}</b></p></div>
+          <div class="acts"><button class="sm ghost" id="editE">Editar / reprogramar</button></div>
+        </div>
+        <div class="cards" style="grid-template-columns:repeat(4,1fr)">
+          <div class="kpi accent"><div class="n">${d.nFamilias}</div><div class="l">Reservas (familias)</div></div>
+          <div class="kpi ${minOk?'ok':'warn'}"><div class="n">${d.nNinos}${t.cupo_max?'/'+t.cupo_max:''}</div><div class="l">Niños inscritos</div></div>
+          <div class="kpi"><div class="n">${t.cupo_min||'—'}</div><div class="l">Mínimo para realizar</div></div>
+          <div class="kpi ok"><div class="n">${d.pagados}</div><div class="l">Pagados</div></div>
+        </div>
+        ${d.confirmado ? `<div class="note" style="margin:14px 0;padding:12px 14px;border-radius:12px;background:#eef4ff;border:1px solid #cfe0ff">🎯 Taller <b>confirmado</b>. Se generó la cuota y se enviaron los links de pago. ${d.pagados}/${d.nFamilias} familias ya pagaron.</div>`
+          : `<div class="note" style="margin:14px 0;padding:12px 14px;border-radius:12px;background:${minOk?'#eafaf0':'#fff8ee'};border:1px solid ${minOk?'#bfe8cf':'#f6e2c4'}">
+          ${minOk ? `✅ Llegaste al mínimo (${d.nNinos} ≥ ${t.cupo_min||1}). Puedes <b>confirmar el taller</b>: se genera la cuota y se envían los links de pago.`
+                  : `⏳ Aún no llegas al mínimo (${d.nNinos}/${t.cupo_min||'—'}). Puedes esperar más reservas, <b>reprogramar</b> la fecha (Editar) o <b>cancelar</b> la edición.`}</div>`}
+        ${d.confirmado ? '' : `<div class="acts" style="margin:12px 0;gap:8px;flex-wrap:wrap">
+          <button id="confirmE" class="${minOk?'':'ghost'}">Confirmar y enviar links de pago</button>
+          <button id="toggleE" class="sm ghost">${t.inscripcion_abierta?'Cerrar inscripciones':'Abrir inscripciones'}</button>
+          <button id="cancelE" class="sm danger">Cancelar edición</button>
+        </div>`}
+        <table><thead><tr><th>Apoderado</th><th>Niños</th><th>Estado</th><th>Pago</th></tr></thead><tbody>${rows}</tbody></table>
+        <div id="confMsg" class="ok-msg" style="margin-top:10px"></div>`;
+      $('back').onclick = ()=>setTab('resumen');
+      $('editE').onclick = ()=>tallerModal(t);
+      const cE=$('confirmE'); if(cE) cE.onclick = ()=>confirmarEvento(d);
+      const tE=$('toggleE'); if(tE) tE.onclick = async()=>{ await post('/api/pagos/admin/evento',{op:'toggle', id:t.id, abierta:!t.inscripcion_abierta}); renderEvento(); };
+      const xE=$('cancelE'); if(xE) xE.onclick = async()=>{ if(!confirm('¿Cancelar esta edición del taller? Se marca inactivo y se cierran las inscripciones (no borra reservas).')) return; await post('/api/pagos/admin/evento',{op:'cancelar', id:t.id}); setTab('resumen'); };
+    }
+    async function confirmarEvento(d){
+      const t = d.taller;
+      const msg = d.alcanzaMinimo
+        ? `Confirmar "${t.nombre}": se genera la cuota de ${CLP(t.monto)}/niño y se envían ${d.nFamilias} link(s) de pago por correo. ¿Continuar?`
+        : `Aún no llegas al mínimo (${d.nNinos}/${t.cupo_min||'—'} niños). ¿Confirmar igual y enviar ${d.nFamilias} link(s) de pago?`;
+      if(!confirm(msg)) return;
+      $('confMsg').textContent = 'Confirmando y enviando links…';
+      const r = await post('/api/pagos/admin/evento',{op:'confirmar', id:t.id});
+      const j = await r.json().catch(()=>null);
+      if(!r.ok){ $('confMsg').textContent = (j&&j.error)||'Error.'; return; }
+      $('confMsg').textContent = `✅ Confirmado. ${j.enviados} link(s) de pago generados y enviados por correo.`;
+      renderEvento();
+    }
 
     function paintTaller() {
       const d = TALLER_D, t = d.taller, k = d.kpis;
