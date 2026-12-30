@@ -310,6 +310,30 @@ export async function cuposEvento(db, tallerId) {
   return r?.n || 0;
 }
 
+/* Snapshot público de un taller tipo "evento" (pago único): datos + cupos en
+   vivo, sin exponer apoderados. Lo usan /api/pagos/evento y el render de landing.
+   Devuelve null si no existe o no es un evento activo. */
+export async function eventoSnapshot(db, id) {
+  const t = await getTaller(db, id);
+  if (!t || t.tipo !== 'evento' || t.activo !== 1) return null;
+  const usados = await cuposEvento(db, t.id);
+  const max = t.cupo_max || null;
+  const libres = max ? Math.max(0, max - usados) : null;
+  const lleno = max ? usados >= max : false;
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }); // YYYY-MM-DD
+  const vencida = !!(t.fecha_limite && hoy > t.fecha_limite);
+  return {
+    taller: {
+      id: t.id, nombre: t.nombre, fecha_desc: t.fecha_desc, lugar: t.lugar,
+      descripcion: t.descripcion, monto: t.monto, cupo_min: t.cupo_min, cupo_max: max,
+      fecha_inicio: t.fecha_inicio, fecha_fin: t.fecha_fin, hora_inicio: t.hora_inicio,
+      hora_fin: t.hora_fin, fecha_limite: t.fecha_limite,
+    },
+    cuposUsados: usados, cuposLibres: libres, lleno, vencida,
+    abierta: t.inscripcion_abierta === 1 && !lleno && !vencida,
+  };
+}
+
 /* Alta/edición de un apoderado GLOBAL y su set de hijos.
    `ap` = { nombre, email, telefono?, rut?, activo?, alumnos: [{nombre, curso?}] }.
    Los hijos no listados quedan inactivos (no se borran → conserva historial/membresías). */
