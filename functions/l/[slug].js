@@ -1,15 +1,14 @@
 /* Render de landings /l/<slug> (SSR). Lee la landing de Sanity (contenido) y,
-   si es taller, el snapshot en vivo del evento desde D1 (cupos/fechas). Pinta
-   solo las secciones marcadas como visibles. El formulario de reserva (cliente
-   en /js/landing.js) postea a /api/pagos/inscribir.
+   según su tipo, datos en vivo: taller → snapshot del evento en D1 (cupos/fechas);
+   producto → precio/stock del catálogo. Pinta solo las secciones marcadas como
+   visibles. Taller: formulario de reserva (/js/landing.js → /api/pagos/inscribir).
+   Producto: card de compra (/js/landing-buy.js → /api/checkout → Flow).
 
-   Diseño "nivel home": hero con foto, detalles, beneficios, galería,
-   testimonios y cierre. Dataset público → sin secretos. */
+   Diseño "nivel home". Dataset público → sin secretos. */
 
 import { getLanding, img, SLUG_RE } from '../_lib/landing.js';
 import { eventoSnapshot } from '../_lib/pagos.js';
 
-const WD = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 function esc(s) {
@@ -25,7 +24,53 @@ function fmtDate(ymd) {
   return d.getDate() + ' de ' + MO[d.getMonth()];
 }
 
-function page({ title, desc, heroImg, body, bqConfig }) {
+// ---- Secciones compartidas (dependen solo del contenido de Sanity) ----
+function beneSection(L, defaults) {
+  if (L.mostrarBeneficios === false) return '';
+  const items = (Array.isArray(L.beneficios) && L.beneficios.length) ? L.beneficios : (defaults || []);
+  if (!items.length) return '';
+  return `<section class="block"><div class="wrap">` +
+    `<p class="eyebrow">Qué ofrecemos</p><h2 class="sec">${esc(L.beneficiosTitulo || 'Qué incluye')}</h2>` +
+    `<div class="bene">` +
+    items.map((b) => `<div class="item"><span class="ck">✓</span><div><b>${esc(b.titulo)}</b>${b.texto ? `<p>${esc(b.texto)}</p>` : ''}</div></div>`).join('') +
+    `</div></div></section>`;
+}
+function galeriaSection(L) {
+  if (!L.mostrarGaleria || !Array.isArray(L.galeria) || !L.galeria.length) return '';
+  return `<section class="block"><div class="wrap">` +
+    `<p class="eyebrow">Galería</p><h2 class="sec">${esc(L.galeriaTitulo || 'Un vistazo')}</h2>` +
+    `<div class="galeria">` +
+    L.galeria.map((u) => `<img src="${esc(img(u, 700, 700))}" alt="" loading="lazy">`).join('') +
+    `</div></div></section>`;
+}
+function testiSection(L) {
+  if (L.mostrarTestimonios === false) return '';
+  return `<section class="block" id="testimonios" hidden><div class="wrap">` +
+    `<p class="eyebrow" style="text-align:center">Reseñas</p><h2 class="sec" style="text-align:center">Lo que dicen las familias</h2>` +
+    `<div class="grid" id="testiGrid"></div><p class="testi-foot">Reseñas reales de familias BlackQuack.</p></div></section>`;
+}
+function faqSection(L) {
+  if (!L.mostrarFaq || !Array.isArray(L.faq) || !L.faq.length) return '';
+  return `<section class="block"><div class="wrap" style="max-width:760px">` +
+    `<p class="eyebrow">Dudas</p><h2 class="sec">${esc(L.faqTitulo || 'Preguntas frecuentes')}</h2>` +
+    `<div class="faq">` +
+    L.faq.map((q) => `<details class="faq-item"><summary>${esc(q.pregunta)}</summary><div class="faq-a">${esc(q.respuesta)}</div></details>`).join('') +
+    `</div></div></section>`;
+}
+function aboutSection(L) {
+  if (L.mostrarAbout === false || (!L.aboutTexto && !L.aboutTitulo)) return '';
+  const aImg = img(L.aboutImagen, 900);
+  return `<section class="block"><div class="wrap"><div class="about">` +
+    `<div class="txt"><p class="eyebrow">Sobre nosotros</p><h2 class="sec">${esc(L.aboutTitulo || 'Sobre BlackQuack')}</h2>` +
+    (L.aboutTexto ? `<p>${esc(L.aboutTexto)}</p>` : '') + `</div>` +
+    (aImg ? `<img src="${esc(aImg)}" alt="BlackQuack" loading="lazy">` : '') +
+    `</div></div></section>`;
+}
+function footer() {
+  return `<footer><p>BlackQuack · <a href="https://blackquack.cl">blackquack.cl</a></p></footer>`;
+}
+
+function page({ title, desc, heroImg, body, bqConfig, client }) {
   const og = heroImg ? `<meta property="og:image" content="${esc(heroImg)}">` : '';
   return `<!DOCTYPE html>
 <html lang="es">
@@ -46,7 +91,7 @@ function page({ title, desc, heroImg, body, bqConfig }) {
 <body>
 ${body}
 <script>window.__BQ__=${JSON.stringify(bqConfig)};</script>
-<script src="/js/landing.js" defer></script>
+<script src="${client || '/js/landing.js'}" defer></script>
 <script src="/js/testimonios.js" defer></script>
 </body>
 </html>`;
@@ -74,7 +119,6 @@ section.block{padding:clamp(48px,7vw,84px) 0}
 .hero.nophoto::after{background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(60,30,0,.45) 100%)}
 .hero-inner{position:relative;z-index:2;width:100%;padding-top:140px;padding-bottom:clamp(40px,6vw,72px)}
 .hero h1{font-family:'Archivo Black',sans-serif;font-size:clamp(2.6rem,7vw,5rem);line-height:.98;margin:.6rem 0 .4rem;text-shadow:0 2px 30px rgba(0,0,0,.3)}
-.hero h1 .hl{color:var(--yellow)}
 .hero .sub{font-size:clamp(1.05rem,2.2vw,1.35rem);max-width:640px;opacity:.95;margin:0 0 1.8rem}
 .cupos{display:inline-flex;align-items:center;gap:.55rem;background:rgba(255,255,255,.96);color:var(--ink);font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.98rem;padding:9px 18px;border-radius:999px;margin-bottom:1.3rem}
 .cupos .dot{width:9px;height:9px;border-radius:50%;background:#1fab54}
@@ -83,6 +127,7 @@ section.block{padding:clamp(48px,7vw,84px) 0}
 .hero-cta{margin-top:.4rem}
 /* DETALLES */
 .detalles{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden}
+.detalles.c3{grid-template-columns:repeat(3,1fr)}
 .detalles .cell{padding:26px 24px;border-left:1px solid var(--line)}
 .detalles .cell:first-child{border-left:none}
 .detalles .k{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.72rem;color:var(--muted);margin-bottom:.7rem}
@@ -97,11 +142,14 @@ section.block{padding:clamp(48px,7vw,84px) 0}
 /* GALERIA */
 .galeria{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .galeria img{aspect-ratio:1/1;object-fit:cover;width:100%;border-radius:16px;border:1px solid var(--line)}
-/* FORM */
+/* FORM / COMPRA */
 .reservar{background:linear-gradient(180deg,#fff,#faf8f4);border-top:1px solid var(--line)}
 .form-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(24px,4vw,40px);max-width:640px;margin:0 auto}
 .form-card h2{font-family:'Archivo Black',sans-serif;font-size:1.6rem;margin:0 0 .3rem}
 .form-card .lead{color:var(--muted);margin:0 0 1.4rem}
+.buy-price{display:flex;align-items:baseline;gap:.6rem;margin:0 0 1.2rem}
+.buy-price .amt{font-family:'Archivo Black',sans-serif;font-size:2.4rem;color:var(--orange)}
+.buy-price .fmt{color:var(--muted);font-weight:600}
 label{display:block;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:.92rem;margin:.9rem 0 .35rem}
 input{width:100%;font:inherit;padding:13px 15px;border:1.5px solid #e3e0da;border-radius:12px;background:#fff;transition:border .15s}
 input:focus{outline:none;border-color:var(--orange)}
@@ -113,6 +161,7 @@ input:focus{outline:none;border-color:var(--orange)}
 .addn:hover{border-color:var(--orange);color:var(--orange)}
 .hint{font-size:.85rem;color:var(--muted);margin-top:.4rem}
 .form-card .btn{width:100%;justify-content:center;margin-top:1.3rem}
+.secure{text-align:center;color:var(--muted);font-size:.85rem;margin-top:.9rem}
 .err{display:none;background:#fdecec;color:#b42318;border-radius:12px;padding:12px 15px;font-size:.95rem;margin-top:1rem}
 .banner{max-width:640px;margin:0 auto;background:#fff8ec;border:1px solid #f3dca8;border-radius:var(--radius);padding:28px 30px;text-align:center}
 .banner h3{font-family:'Space Grotesk',sans-serif;margin:.2rem 0 .4rem;font-size:1.3rem}
@@ -150,7 +199,7 @@ input:focus{outline:none;border-color:var(--orange)}
 footer{background:var(--ink);color:#cfc9c0;text-align:center;padding:40px 22px;font-size:.92rem}
 footer a{color:var(--yellow);text-decoration:none;font-weight:600}
 @media(max-width:820px){
-  .detalles{grid-template-columns:repeat(2,1fr)}
+  .detalles,.detalles.c3{grid-template-columns:repeat(2,1fr)}
   .detalles .cell:nth-child(3){border-left:none}
   .detalles .cell:nth-child(3),.detalles .cell:nth-child(4){border-top:1px solid var(--line)}
   .bene,.about,#testimonios .grid{grid-template-columns:1fr}
@@ -169,20 +218,26 @@ export async function onRequest({ request, env, params }) {
   if (!L) return notFound();
 
   if (L.tipo === 'producto') return renderProducto(L);
-  return renderTaller(env, L, request);
+  return renderTaller(env, L);
+}
+
+function htmlResponse(html, status) {
+  return new Response(html, {
+    status: status || 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=30, s-maxage=30' },
+  });
 }
 
 function notFound() {
-  return new Response(
-    page({ title: 'No encontrada', desc: '', heroImg: '', bqConfig: {}, body:
+  return htmlResponse(page({
+    title: 'No encontrada', desc: '', heroImg: '', bqConfig: {}, body:
       '<section class="block"><div class="wrap" style="text-align:center;padding:120px 0">' +
       '<p class="eyebrow">BlackQuack</p><h2 class="sec">Esta página no existe o no está publicada.</h2>' +
-      '<a class="btn" href="https://blackquack.cl">Ir al inicio</a></div></section>' }),
-    { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-  );
+      '<a class="btn" href="https://blackquack.cl">Ir al inicio</a></div></section>'
+  }), 404);
 }
 
-async function renderTaller(env, L, request) {
+async function renderTaller(env, L) {
   const snap = env.ORDERS_DB && L.tallerId ? await eventoSnapshot(env.ORDERS_DB, L.tallerId) : null;
   const t = snap ? snap.taller : null;
 
@@ -191,7 +246,6 @@ async function renderTaller(env, L, request) {
   const ctaText = L.heroCta || 'Reservar cupo';
   const hero = img(L.heroImagen, 1900);
 
-  // --- Hero ---
   const cupos = (snap && L.mostrarContador !== false && snap.cuposLibres != null)
     ? '<span class="cupos" id="cupos"><span class="dot"></span><span id="cupos-txt">Cupos limitados</span></span>' : '';
   const heroHtml =
@@ -205,7 +259,7 @@ async function renderTaller(env, L, request) {
     `<div class="hero-cta"><a class="btn" href="#reservar">${esc(ctaText)} →</a></div>` +
     `</div></div></header>`;
 
-  // --- Detalles ---
+  // Detalles
   let detallesHtml = '';
   if (t && L.mostrarDetalles !== false) {
     const cells = [];
@@ -215,48 +269,19 @@ async function renderTaller(env, L, request) {
     if (t.fecha_limite) cells.push(['Reserva hasta', fmtDate(t.fecha_limite)]);
     if (cells.length) {
       detallesHtml =
-        `<section class="block" id="detalles"><div class="wrap"><div class="detalles">` +
+        `<section class="block" id="detalles"><div class="wrap"><div class="detalles${cells.length === 3 ? ' c3' : ''}">` +
         cells.map((c) => `<div class="cell"><div class="k">${c[0]}</div><div class="v ${c[2] || ''}">${c[1]}</div></div>`).join('') +
         `</div></div></section>`;
     }
   }
 
-  // --- Beneficios ---
-  let beneHtml = '';
-  if (L.mostrarBeneficios !== false) {
-    const items = (Array.isArray(L.beneficios) && L.beneficios.length) ? L.beneficios : [
-      { titulo: 'Materiales incluidos', texto: 'Todo listo para crear.' },
-      { titulo: 'Guiado por nuestro equipo', texto: 'Acompañamiento cercano.' },
-      { titulo: 'Cupos reducidos', texto: 'Experiencia personalizada.' },
-      { titulo: 'Reserva sin pagar', texto: 'Solo pagas cuando confirmamos el cupo.' },
-    ];
-    beneHtml =
-      `<section class="block"><div class="wrap">` +
-      `<p class="eyebrow">Qué ofrecemos</p><h2 class="sec">${esc(L.beneficiosTitulo || 'Qué incluye')}</h2>` +
-      `<div class="bene">` +
-      items.map((b) => `<div class="item"><span class="ck">✓</span><div><b>${esc(b.titulo)}</b>${b.texto ? `<p>${esc(b.texto)}</p>` : ''}</div></div>`).join('') +
-      `</div></div></section>`;
-  }
-
-  // --- Galería ---
-  let galeriaHtml = '';
-  if (L.mostrarGaleria && Array.isArray(L.galeria) && L.galeria.length) {
-    galeriaHtml =
-      `<section class="block"><div class="wrap">` +
-      `<p class="eyebrow">Galería</p><h2 class="sec">${esc(L.galeriaTitulo || 'Un vistazo')}</h2>` +
-      `<div class="galeria">` +
-      L.galeria.map((u) => `<img src="${esc(img(u, 700, 700))}" alt="" loading="lazy">`).join('') +
-      `</div></div></section>`;
-  }
-
-  // --- Reservar (form / banner / próximamente) ---
-  let reservarHtml = '';
+  // Reservar (form / banner / próximamente)
   const success =
     `<div class="success" id="success"><div class="party">🎉</div>` +
     `<h2>¡Reserva recibida!</h2>` +
     `<p>Te enviamos un correo de confirmación. Cuando confirmemos el taller, recibirás el link de pago para asegurar el cupo.</p>` +
     `<p class="hint">Revisa tu bandeja (y spam) en los próximos minutos.</p></div>`;
-
+  let reservarHtml = '';
   if (!snap) {
     reservarHtml = `<div class="banner"><h3>Inscripciones próximamente</h3><p>Estamos afinando los últimos detalles. Vuelve pronto para reservar tu cupo.</p></div>`;
   } else if (!snap.abierta) {
@@ -284,37 +309,15 @@ async function renderTaller(env, L, request) {
   }
   const reservarSection = `<section class="block reservar" id="reservar"><div class="wrap">${reservarHtml}</div></section>`;
 
-  // --- Testimonios ---
-  const testiHtml = L.mostrarTestimonios !== false
-    ? `<section class="block" id="testimonios" hidden><div class="wrap"><p class="eyebrow" style="text-align:center">Reseñas</p><h2 class="sec" style="text-align:center">Lo que dicen las familias</h2><div class="grid" id="testiGrid"></div><p class="testi-foot">Reseñas reales de familias BlackQuack.</p></div></section>`
-    : '';
+  const beneDefaults = [
+    { titulo: 'Materiales incluidos', texto: 'Todo listo para crear.' },
+    { titulo: 'Guiado por nuestro equipo', texto: 'Acompañamiento cercano.' },
+    { titulo: 'Cupos reducidos', texto: 'Experiencia personalizada.' },
+    { titulo: 'Reserva sin pagar', texto: 'Solo pagas cuando confirmamos el cupo.' },
+  ];
 
-  // --- FAQ ---
-  let faqHtml = '';
-  if (L.mostrarFaq && Array.isArray(L.faq) && L.faq.length) {
-    faqHtml =
-      `<section class="block"><div class="wrap" style="max-width:760px">` +
-      `<p class="eyebrow">Dudas</p><h2 class="sec">${esc(L.faqTitulo || 'Preguntas frecuentes')}</h2>` +
-      `<div class="faq">` +
-      L.faq.map((q) => `<details class="faq-item"><summary>${esc(q.pregunta)}</summary><div class="faq-a">${esc(q.respuesta)}</div></details>`).join('') +
-      `</div></div></section>`;
-  }
-
-  // --- About ---
-  let aboutHtml = '';
-  if (L.mostrarAbout !== false && (L.aboutTexto || L.aboutTitulo)) {
-    const aImg = img(L.aboutImagen, 900);
-    aboutHtml =
-      `<section class="block"><div class="wrap"><div class="about">` +
-      `<div class="txt"><p class="eyebrow">Sobre nosotros</p><h2 class="sec">${esc(L.aboutTitulo || 'Sobre BlackQuack')}</h2>` +
-      (L.aboutTexto ? `<p>${esc(L.aboutTexto)}</p>` : '') + `</div>` +
-      (aImg ? `<img src="${esc(aImg)}" alt="BlackQuack" loading="lazy">` : '') +
-      `</div></div></section>`;
-  }
-
-  const footer = `<footer><p>BlackQuack · <a href="https://blackquack.cl">blackquack.cl</a></p></footer>`;
-
-  const body = heroHtml + detallesHtml + beneHtml + galeriaHtml + reservarSection + testiHtml + faqHtml + aboutHtml + footer;
+  const body = heroHtml + detallesHtml + beneSection(L, beneDefaults) + galeriaSection(L) +
+    reservarSection + testiSection(L) + faqSection(L) + aboutSection(L) + footer();
 
   const bqConfig = snap && snap.abierta ? {
     tallerId: L.tallerId, ctaText,
@@ -322,31 +325,88 @@ async function renderTaller(env, L, request) {
     cupoMax: t.cupo_max, lleno: snap.lleno,
   } : { ctaText };
 
-  return new Response(page({ title: nombre, desc: bajada || nombre, heroImg: hero, body, bqConfig }), {
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'public, max-age=30, s-maxage=30',
-    },
-  });
+  return htmlResponse(page({ title: nombre, desc: bajada || nombre, heroImg: hero, body, bqConfig, client: '/js/landing.js' }));
 }
 
-/* Producto: versión mínima por ahora (Fase 2 completa el checkout en la landing). */
 function renderProducto(L) {
   const p = L.producto || {};
   const nombre = L.heroTitulo || p.title || L.titulo || 'Producto BlackQuack';
   const bajada = L.heroBajada || p.description || '';
+  const ctaText = L.heroCta || 'Comprar';
   const hero = img(L.heroImagen || p.image_url, 1900);
-  const body =
+  const digital = !!p.digital;
+  const precio = p.price || null;
+
+  // Contador: stock (físico) o "Descarga inmediata" (digital)
+  let badge = '';
+  if (L.mostrarContador !== false) {
+    if (!digital && p.stock != null) {
+      const agot = p.stock <= 0;
+      badge = `<span class="cupos${agot ? ' full' : (p.stock <= 5 ? ' low' : '')}"><span class="dot"></span>${agot ? 'Agotado' : 'Quedan ' + p.stock + ' disponibles'}</span>`;
+    } else if (digital) {
+      badge = `<span class="cupos"><span class="dot"></span>Descarga inmediata</span>`;
+    }
+  }
+
+  const heroHtml =
     `<header class="hero ${hero ? '' : 'nophoto'}">` +
     (hero ? `<div class="bg" style="background-image:url('${esc(hero)}')"></div>` : '') +
     `<div class="hero-inner"><div class="wrap">` +
-    `<p class="eyebrow" style="color:var(--yellow)">BlackQuack · Tienda</p>` +
+    `<p class="eyebrow" style="color:var(--yellow)">BlackQuack · ${digital ? 'Producto digital' : 'Tienda'}</p>` +
     `<h1>${esc(nombre)}</h1>` + (bajada ? `<p class="sub">${esc(bajada)}</p>` : '') +
-    (p.price ? `<span class="cupos"><span class="dot"></span>${money(p.price)}${p.stock != null ? ' · ' + p.stock + ' disponibles' : ''}</span>` : '') +
-    `<div class="hero-cta"><a class="btn" href="https://blackquack.cl">Ir a la tienda →</a></div>` +
-    `</div></div></header>` +
-    `<footer><p>BlackQuack · <a href="https://blackquack.cl">blackquack.cl</a></p></footer>`;
-  return new Response(page({ title: nombre, desc: bajada || nombre, heroImg: hero, body, bqConfig: {} }), {
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=30, s-maxage=30' },
-  });
+    badge +
+    `<div class="hero-cta"><a class="btn" href="#comprar">${esc(ctaText)} →</a></div>` +
+    `</div></div></header>`;
+
+  // Detalles
+  let detallesHtml = '';
+  if (L.mostrarDetalles !== false) {
+    const cells = [];
+    if (precio) cells.push(['Valor', money(precio), 'price']);
+    cells.push(['Formato', digital ? 'Digital (PDF)' : 'Físico']);
+    cells.push(['Entrega', digital ? 'Descarga al pagar' : 'Despacho a domicilio']);
+    detallesHtml =
+      `<section class="block"><div class="wrap"><div class="detalles${cells.length === 3 ? ' c3' : ''}">` +
+      cells.map((c) => `<div class="cell"><div class="k">${c[0]}</div><div class="v ${c[2] || ''}">${c[1]}</div></div>`).join('') +
+      `</div></div></section>`;
+  }
+
+  // Card de compra
+  const agotadoFisico = !digital && p.stock != null && p.stock <= 0;
+  let compraInner;
+  if (!p.id) {
+    compraInner = `<div class="banner"><h3>Producto no disponible</h3><p>Vincula un producto del catálogo en Sanity para habilitar la compra.</p></div>`;
+  } else if (agotadoFisico) {
+    compraInner = `<div class="banner"><h3>Agotado</h3><p>Este producto está sin stock por ahora. Escríbenos para avisarte cuando vuelva.</p></div>`;
+  } else {
+    compraInner =
+      `<div class="form-card" id="form-card">` +
+      `<div class="buy-price"><span class="amt">${money(precio)}</span>${digital ? `<span class="fmt">· PDF descargable</span>` : ''}</div>` +
+      `<p class="lead">${digital ? 'Paga y recibe la descarga al instante en tu correo.' : 'Completa tu compra con despacho a domicilio.'}</p>` +
+      `<form id="buyForm" novalidate>` +
+      `<label for="buyEmail">Tu correo</label><input id="buyEmail" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" required>` +
+      `<div class="err" id="buyErr"></div>` +
+      `<button type="submit" class="btn" id="buyBtn">${esc(ctaText)} →</button>` +
+      `<p class="secure">🔒 Pago seguro con Flow${digital ? ' · recibes el enlace de descarga por correo' : ''}</p>` +
+      `</form></div>`;
+  }
+  const compraSection = `<section class="block reservar" id="comprar"><div class="wrap">${compraInner}</div></section>`;
+
+  const beneDefaults = digital ? [
+    { titulo: 'Descarga inmediata', texto: 'Al pagar, el enlace llega a tu correo.' },
+    { titulo: 'PDF listo para imprimir', texto: 'Úsalo en casa o en la sala.' },
+    { titulo: 'Para toda la familia', texto: 'Actividades simples y guiadas.' },
+    { titulo: 'Pago seguro', texto: 'Con Flow, el medio de pago chileno.' },
+  ] : [
+    { titulo: 'Hecho con cariño', texto: 'Calidad BlackQuack.' },
+    { titulo: 'Despacho a todo Chile', texto: 'Lo enviamos a tu casa.' },
+    { titulo: 'Pago seguro', texto: 'Con Flow.' },
+  ];
+
+  const body = heroHtml + detallesHtml + beneSection(L, beneDefaults) + galeriaSection(L) +
+    compraSection + testiSection(L) + faqSection(L) + aboutSection(L) + footer();
+
+  const bqConfig = (p.id && !agotadoFisico) ? { sku: p.id, ctaText } : { ctaText };
+
+  return htmlResponse(page({ title: nombre, desc: bajada || nombre, heroImg: hero, body, bqConfig, client: '/js/landing-buy.js' }));
 }
