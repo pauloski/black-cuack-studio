@@ -111,8 +111,10 @@
     <!-- META -->
     <div class="meta" id="meta"></div>
 
+    <div class="cta-row" id="ctaRow"><a href="#reservar" class="btn" id="cta">Reservar cupo →</a></div>
+
     <!-- INCLUYE -->
-    <section class="includes">
+    <section class="includes" id="includes">
       <h2>Qué incluye</h2>
       <ul>
         <li><span class="ck">✓</span><span><b>Materiales incluidos</b> — todo listo para crear.</span></li>
@@ -121,8 +123,6 @@
         <li><span class="ck">✓</span><span><b>Reserva sin pagar</b> — solo pagas cuando confirmamos el cupo.</span></li>
       </ul>
     </section>
-
-    <div class="cta-row"><a href="#reservar" class="btn" id="cta">Reservar cupo →</a></div>
 
     <!-- FORM -->
     <section id="reservar">
@@ -212,20 +212,14 @@
       return '<div><div class="k">' + m[0] + '</div><div class="v ' + (m[2] || '') + '">' + m[1] + '</div></div>';
     }).join('');
 
-    // Cupos
-    var c = $('cupos'), ct = $('cupos-txt');
-    if (d.cuposLibres != null) {
-      if (d.lleno) { c.className = 'cupos full'; ct.textContent = 'Cupos agotados'; }
-      else if (d.cuposLibres <= 3) { c.className = 'cupos low'; ct.textContent = '¡Últimos ' + d.cuposLibres + ' cupos!'; }
-      else { ct.textContent = 'Quedan ' + d.cuposLibres + ' de ' + t.cupo_max + ' cupos'; }
-    } else { ct.textContent = 'Cupos limitados'; }
+    paintCupos();
 
     $('loading').hidden = true;
     $('content').hidden = false;
 
     if (!d.abierta) {
       $('form-card').hidden = true;
-      $('cta').style.display = 'none';
+      var cr0 = $('ctaRow'); if (cr0) cr0.style.display = 'none';
       $('closed-banner').hidden = false;
       if (d.lleno) { $('closed-title').textContent = 'Cupos agotados'; $('closed-msg').textContent = 'Se llenaron los cupos de este taller. Escríbenos para la lista de espera.'; }
       else if (d.vencida) { $('closed-title').textContent = 'Inscripciones cerradas'; $('closed-msg').textContent = 'El plazo para reservar terminó. Escríbenos y te avisamos de la próxima edición.'; }
@@ -292,9 +286,14 @@
       }).then(function (r) { return r.json().then(function (j) { return { status: r.status, j }; }); })
         .then(function (res) {
           if (res.status === 200 && res.j.ok) {
+            // Descuenta el cupo recién tomado y repinta el contador.
+            if (data.cuposLibres != null) { data.cuposLibres = Math.max(0, data.cuposLibres - ninos.length); if (data.cuposLibres <= 0) data.lleno = true; paintCupos(); }
+            // Oculta el CTA, "Qué incluye" y el formulario; deja solo la confirmación arriba.
+            var cr = $('ctaRow'); if (cr) cr.style.display = 'none';
+            var inc = $('includes'); if (inc) inc.style.display = 'none';
             $('form-card').style.display = 'none';
             $('success').style.display = 'block';
-            $('success').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            $('success').scrollIntoView({ behavior: 'smooth', block: 'start' });
           } else {
             btn.disabled = false; btn.textContent = 'Reservar cupo';
             showErr(res.j.error || 'No pudimos guardar tu reserva. Inténtalo de nuevo.');
@@ -306,6 +305,15 @@
     });
   }
 
+  function paintCupos() {
+    if (!data) return;
+    var c = $('cupos'), ct = $('cupos-txt'), t = data.taller;
+    if (data.cuposLibres != null) {
+      if (data.lleno || data.cuposLibres <= 0) { c.className = 'cupos full'; ct.textContent = 'Cupos agotados'; }
+      else if (data.cuposLibres <= 3) { c.className = 'cupos low'; ct.textContent = '¡Últimos ' + data.cuposLibres + ' cupo' + (data.cuposLibres === 1 ? '' : 's') + '!'; }
+      else { c.className = 'cupos'; ct.textContent = 'Quedan ' + data.cuposLibres + ' de ' + t.cupo_max + ' cupos'; }
+    } else { ct.textContent = 'Cupos limitados'; }
+  }
   function fmtDate(ymd) { if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return esc(ymd); var MO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']; var d = new Date(ymd + 'T12:00:00'); return d.getDate() + ' de ' + MO[d.getMonth()]; }
   function showErr(m) { var e = $('err'); if (!m) { e.style.display = 'none'; return; } e.textContent = m; e.style.display = 'block'; e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
