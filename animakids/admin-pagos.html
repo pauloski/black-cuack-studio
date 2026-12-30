@@ -248,9 +248,13 @@
       const talleres = (dt.talleres||[]).map((t)=>`
         <tr>
           <td><a data-taller="${esc(t.id)}"><b>${esc(t.nombre)}</b></a>${t.activo?'':' <span class="pill pause">Inactivo</span>'}<br><span class="muted" style="font-size:12px">${esc(t.id)}</span></td>
-          <td>${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))} <span class="muted">(${t.meses}m)</span></td>
+          <td>${t.tipo==='evento'
+            ? `<span class="pill" style="background:#fff2d6;color:#8a6d1a">Evento</span> <span class="muted" style="font-size:12px">${esc(t.fecha_desc||mesAno(t.mes_inicio))}</span>`
+            : `${esc(mesAno(t.mes_inicio))} → ${esc(mesAno(t.mes_fin))} <span class="muted">(${t.meses}m)</span>`}</td>
           <td class="right">${CLP(t.monto)}</td>
-          <td class="hide">día ${t.dia_vencimiento}${t.acepta_beca?' · beca':''}</td>
+          <td class="hide">${t.tipo==='evento'
+            ? `pago único${t.cupo_max?` · cupo ${t.cupo_min||0}–${t.cupo_max}`:''}${t.inscripcion_abierta===0?' · cerrado':''}`
+            : `día ${t.dia_vencimiento}${t.acepta_beca?' · beca':''}`}</td>
           <td>${t.nApoderados}</td>
           <td class="right"><span class="muted">${CLP(t.pagado)}</span> / <b>${CLP(t.pendiente)}</b></td>
           <td><div class="acts">
@@ -283,18 +287,47 @@
     }
 
     function tallerModal(t) {
-      const e = t||{ nombre:'', monto:'', dia_vencimiento:5, acepta_beca:0, mes_inicio:'', mes_fin:'' };
+      const e = t||{ nombre:'', monto:'', dia_vencimiento:5, acepta_beca:0, mes_inicio:'', mes_fin:'', tipo:'mensual', fecha_desc:'', lugar:'', descripcion:'', cupo_min:'', cupo_max:'', inscripcion_abierta:1 };
       const m = parseMsgs(e.mensajes);
+      const esEvento = e.tipo==='evento';
       const secRows = m.secuencia.map((s,i)=>`<label style="margin-top:8px">${esc(s.momento)}</label><textarea id="tSec${i}" rows="2">${esc(s.texto)}</textarea>`).join('');
       modal(`<h2>${t?'Editar taller':'Nuevo taller'}</h2>
-        <p class="sub">El taller puede ser de cualquier tipo. Los cobros se generan solos según el rango de meses.</p>
-        <div class="grid2" style="margin-top:10px">
-          <div><label>Nombre</label><input id="tNombre" value="${esc(e.nombre)}" placeholder="Taller de teatro 2027" /></div>
-          <div><label>Mensualidad por niño (CLP)</label><input id="tMonto" value="${esc(e.monto)}" placeholder="35000" /></div>
+        <p class="sub" id="tHelp"></p>
+
+        <label>Tipo de taller</label>
+        <select id="tTipo" style="width:100%; min-height:48px; padding:12px; border:1.5px solid var(--border,#e6e6e6); border-radius:12px; font:inherit; background:#fff">
+          <option value="mensual" ${!esEvento?'selected':''}>Mensual — cobro todos los meses</option>
+          <option value="evento" ${esEvento?'selected':''}>Pago único — taller acotado (evento)</option>
+        </select>
+
+        <div class="grid2" style="margin-top:12px">
+          <div><label>Nombre</label><input id="tNombre" value="${esc(e.nombre)}" placeholder="Taller de verano 2027" /></div>
+          <div><label id="tMontoLbl">Valor por niño/a (CLP)</label><input id="tMonto" value="${esc(e.monto)}" placeholder="35000" /></div>
+        </div>
+
+        <!-- MENSUAL -->
+        <div id="grpMensual" class="grid2" style="margin-top:10px">
           <div><label>Mes inicio (YYYY-MM)</label><input id="tIni" value="${esc(e.mes_inicio)}" placeholder="2027-03" /></div>
           <div><label>Mes fin (YYYY-MM)</label><input id="tFin" value="${esc(e.mes_fin)}" placeholder="2027-12" /></div>
           <div><label>Día de vencimiento (1–28)</label><input id="tDia" value="${esc(e.dia_vencimiento)}" placeholder="5" /></div>
           <div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="tBeca" ${e.acepta_beca?'checked':''}/> Este taller acepta becas</label></div>
+        </div>
+
+        <!-- EVENTO -->
+        <div id="grpEvento" style="margin-top:10px; display:none">
+          <div class="grid2">
+            <div><label>Mes del evento (YYYY-MM)</label><input id="tMesEv" value="${esEvento?esc(e.mes_inicio):''}" placeholder="2027-01" /></div>
+            <div><label>Lugar (opcional)</label><input id="tLugar" value="${esc(e.lugar||'')}" placeholder="Sala Animakids, Valparaíso" /></div>
+          </div>
+          <label style="margin-top:10px">Fechas (texto que ve la familia)</label>
+          <input id="tFechaDesc" value="${esc(e.fecha_desc||'')}" placeholder="Sábado 17 y domingo 18 de enero · 10:00–12:00" />
+          <div class="grid2" style="margin-top:10px">
+            <div><label>Cupo mínimo (niños)</label><input id="tCupoMin" value="${esc(e.cupo_min||'')}" placeholder="6" /></div>
+            <div><label>Cupo máximo (niños)</label><input id="tCupoMax" value="${esc(e.cupo_max||'')}" placeholder="10" /></div>
+          </div>
+          <label style="margin-top:10px">Descripción (para la landing)</label>
+          <textarea id="tDesc" rows="2" placeholder="Dos días de animación, stop motion y creatividad. Materiales incluidos.">${esc(e.descripcion||'')}</textarea>
+          <label class="chk" style="margin-top:12px"><input type="checkbox" id="tInsc" ${e.inscripcion_abierta!==0?'checked':''}/> Inscripciones abiertas (la landing acepta reservas)</label>
         </div>
 
         <details style="margin-top:14px"><summary style="cursor:pointer; color:var(--accent); font-weight:700">Mensajes y WhatsApp</summary>
@@ -313,12 +346,44 @@
 
         <p class="err" id="tErr"></p>
         <button id="tSave" style="margin-top:12px">Guardar taller</button>`, true);
+
+      // Alterna los campos según el tipo.
+      const applyTipo = ()=>{
+        const ev = $('tTipo').value==='evento';
+        $('grpMensual').style.display = ev?'none':'grid';
+        $('grpEvento').style.display = ev?'block':'none';
+        $('tMontoLbl').textContent = ev?'Valor por niño/a — pago único (CLP)':'Mensualidad por niño/a (CLP)';
+        $('tHelp').innerHTML = ev
+          ? 'Evento de pago único (un cobro, no mensual). La inscripción es pública en <b>/verano</b> como reserva; la cuota y el link de pago se generan cuando confirmes el taller.'
+          : 'Taller mensual: los cobros se generan solos todos los meses según el rango.';
+      };
+      $('tTipo').onchange = applyTipo; applyTipo();
+
       $('tSave').onclick = async()=>{
         const mensajes = {
           grupo: $('tMsgGrupo').value, personal: $('tMsgPers').value,
           secuencia: m.secuencia.map((s,i)=>({ momento:s.momento, texto:($('tSec'+i)?.value ?? s.texto) })),
         };
-        const r = await post('/api/pagos/admin/taller',{ op:'save', id:t?t.id:undefined, nombre:$('tNombre').value, monto:Number($('tMonto').value), dia_vencimiento:Number($('tDia').value)||5, acepta_beca:$('tBeca').checked, mes_inicio:$('tIni').value.trim(), mes_fin:$('tFin').value.trim(), wa_grupo:$('tWaGrupo').value.trim(), wa_numero:$('tWaNum').value.trim(), mensajes });
+        const tipo = $('tTipo').value;
+        const payload = { op:'save', id:t?t.id:undefined, nombre:$('tNombre').value, monto:Number($('tMonto').value),
+          wa_grupo:$('tWaGrupo').value.trim(), wa_numero:$('tWaNum').value.trim(), mensajes, tipo };
+        if(tipo==='evento'){
+          const mes = $('tMesEv').value.trim();
+          payload.mes_inicio = mes; payload.mes_fin = mes;
+          payload.dia_vencimiento = 5; payload.acepta_beca = false;
+          payload.fecha_desc = $('tFechaDesc').value.trim();
+          payload.lugar = $('tLugar').value.trim();
+          payload.descripcion = $('tDesc').value.trim();
+          payload.cupo_min = Number($('tCupoMin').value)||null;
+          payload.cupo_max = Number($('tCupoMax').value)||null;
+          payload.inscripcion_abierta = $('tInsc').checked;
+        } else {
+          payload.dia_vencimiento = Number($('tDia').value)||5;
+          payload.acepta_beca = $('tBeca').checked;
+          payload.mes_inicio = $('tIni').value.trim();
+          payload.mes_fin = $('tFin').value.trim();
+        }
+        const r = await post('/api/pagos/admin/taller', payload);
         const j = await r.json().catch(()=>null);
         if(!r.ok){ $('tErr').textContent=(j&&j.error)||'Error.'; return; }
         closeModal(); if(VIEW&&VIEW.type==='taller') renderTaller(); else renderResumen();
