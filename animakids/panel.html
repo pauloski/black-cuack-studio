@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel BlackQuack · Accesos</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--orange:#F39200;--orange-d:#d97e00;--yellow:#DEC520;--ink:#191919;--muted:#6f6a63;--bg:#f5f4f1;--card:#fff;--line:#eceae5;--radius:18px;--shadow:0 16px 44px -26px rgba(25,22,18,.4)}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+  a{text-decoration:none;color:inherit}
+  .wrap{max-width:1000px;margin:0 auto;padding:46px 22px 72px}
+  header .eyebrow{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:.16em;text-transform:uppercase;font-size:.75rem;color:var(--orange)}
+  header h1{font-family:'Archivo Black',sans-serif;font-size:clamp(2rem,5vw,3rem);margin:.3rem 0 .2rem;line-height:1}
+  header p{color:var(--muted);margin:.2rem 0 0}
+  .priv{display:inline-flex;align-items:center;gap:.4rem;background:#fff5e6;color:var(--orange-d);font-weight:600;font-size:.82rem;padding:5px 12px;border-radius:999px;margin-top:14px;font-family:'Space Grotesk',sans-serif}
+  h2.sec{font-family:'Space Grotesk',sans-serif;font-size:.82rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:38px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .card{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);transition:transform .14s,border-color .14s}
+  .card:hover{transform:translateY(-2px);border-color:var(--orange)}
+  .ic{flex:0 0 auto;width:44px;height:44px;border-radius:12px;background:#fff5e6;display:flex;align-items:center;justify-content:center;font-size:1.3rem}
+  .card .t{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.06rem;line-height:1.15}
+  .card .d{color:var(--muted);font-size:.9rem;margin:.2rem 0 .4rem}
+  .card .u{color:var(--orange-d);font-size:.82rem;font-weight:600;word-break:break-all}
+  .badge{display:inline-block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:var(--ink);padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  .badge.ext{background:var(--orange)}
+  .badge.lock{background:#8a7a5f}
+  footer{color:var(--muted);font-size:.85rem;margin-top:44px;text-align:center}
+  @media(max-width:680px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">BlackQuack</p>
+    <h1>Panel de accesos</h1>
+    <p>Todos tus enlaces en un solo lugar.</p>
+    <span class="priv">🔒 Página privada (no indexada)</span>
+  </header>
+
+  <h2 class="sec">Landings</h2>
+  <div class="grid">
+    <a class="card" href="/l/verano" target="_blank" rel="noopener">
+      <span class="ic">🎨</span>
+      <div><div class="t">Taller de Verano</div>
+        <div class="d">Landing del taller (reserva sin pago).</div>
+        <div class="u">blackquack.cl/l/verano</div></div>
+    </a>
+    <a class="card" href="/l/guia-animacion" target="_blank" rel="noopener">
+      <span class="ic">📘</span>
+      <div><div class="t">Guía de Animación <span class="badge">Producto</span></div>
+        <div class="d">Landing de producto digital (venta directa).</div>
+        <div class="u">blackquack.cl/l/guia-animacion</div></div>
+    </a>
+  </div>
+
+  <h2 class="sec">Familias</h2>
+  <div class="grid">
+    <a class="card" href="/familias" target="_blank" rel="noopener">
+      <span class="ic">👨‍👩‍👧</span>
+      <div><div class="t">Zona de familias</div>
+        <div class="d">Descargas privadas por edición.</div>
+        <div class="u">blackquack.cl/familias</div></div>
+    </a>
+  </div>
+
+  <h2 class="sec">Pagos (apoderados)</h2>
+  <div class="grid">
+    <a class="card" href="/animakids/pagos" target="_blank" rel="noopener">
+      <span class="ic">💳</span>
+      <div><div class="t">Portal de pago</div>
+        <div class="d">Mensualidades: el apoderado paga ingresando su RUT.</div>
+        <div class="u">blackquack.cl/animakids/pagos</div></div>
+    </a>
+  </div>
+
+  <h2 class="sec">Administración</h2>
+  <div class="grid">
+    <a class="card" href="/animakids/admin-pagos" target="_blank" rel="noopener">
+      <span class="ic">🗂️</span>
+      <div><div class="t">Admin de talleres y pagos <span class="badge lock">Clave</span></div>
+        <div class="d">Crear talleres, ver reservas, confirmar y enviar links de pago.</div>
+        <div class="u">blackquack.cl/animakids/admin-pagos</div></div>
+    </a>
+    <a class="card" href="https://blackquack.sanity.studio" target="_blank" rel="noopener">
+      <span class="ic">✏️</span>
+      <div><div class="t">Sanity Studio <span class="badge ext">Externo</span></div>
+        <div class="d">Contenido: landings, productos, testimonios, config.</div>
+        <div class="u">blackquack.sanity.studio</div></div>
+    </a>
+    <a class="card" href="https://blackquack.cl" target="_blank" rel="noopener">
+      <span class="ic">🦆</span>
+      <div><div class="t">Sitio público</div>
+        <div class="d">La tienda y el sitio principal.</div>
+        <div class="u">blackquack.cl</div></div>
+    </a>
+    <a class="card" href="https://dash.cloudflare.com" target="_blank" rel="noopener">
+      <span class="ic">☁️</span>
+      <div><div class="t">Cloudflare <span class="badge ext">Externo</span></div>
+        <div class="d">Hosting, dominios, bases de datos y bindings.</div>
+        <div class="u">dash.cloudflare.com</div></div>
+    </a>
+  </div>
+
+  <footer>Panel privado · BlackQuack · guárdalo en favoritos</footer>
+</div>
+</body>
+</html>
