@@ -134,6 +134,13 @@ input:focus{outline:none;border-color:var(--orange)}
 .testi-person b{font-weight:700;font-family:'Space Grotesk',sans-serif;line-height:1.1;display:block}
 .testi-person span{font-size:.85rem;color:var(--muted)}
 .testi-foot{text-align:center;color:var(--muted);font-size:.9rem;margin-top:1.2rem}
+/* FAQ */
+.faq-item{border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px;overflow:hidden}
+.faq-item summary{list-style:none;cursor:pointer;padding:18px 20px;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:1.05rem;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:"+";color:var(--orange);font-size:1.5rem;font-weight:700;line-height:1;transition:transform .2s}
+.faq-item[open] summary::after{transform:rotate(45deg)}
+.faq-a{padding:0 20px 18px;color:var(--muted)}
 /* ABOUT */
 .about{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
 .about .txt h2{margin-top:0}
@@ -203,7 +210,7 @@ async function renderTaller(env, L, request) {
   if (t && L.mostrarDetalles !== false) {
     const cells = [];
     if (t.fecha_desc) cells.push(['Fechas', esc(t.fecha_desc)]);
-    if (t.lugar) cells.push(['Lugar', esc(t.lugar)]);
+    cells.push(['Lugar', t.lugar ? esc(t.lugar) : 'Por confirmar']);
     if (t.monto) cells.push(['Valor por niño/a', money(t.monto), 'price']);
     if (t.fecha_limite) cells.push(['Reserva hasta', fmtDate(t.fecha_limite)]);
     if (cells.length) {
@@ -282,6 +289,17 @@ async function renderTaller(env, L, request) {
     ? `<section class="block" id="testimonios" hidden><div class="wrap"><p class="eyebrow" style="text-align:center">Reseñas</p><h2 class="sec" style="text-align:center">Lo que dicen las familias</h2><div class="grid" id="testiGrid"></div><p class="testi-foot">Reseñas reales de familias BlackQuack.</p></div></section>`
     : '';
 
+  // --- FAQ ---
+  let faqHtml = '';
+  if (L.mostrarFaq && Array.isArray(L.faq) && L.faq.length) {
+    faqHtml =
+      `<section class="block"><div class="wrap" style="max-width:760px">` +
+      `<p class="eyebrow">Dudas</p><h2 class="sec">${esc(L.faqTitulo || 'Preguntas frecuentes')}</h2>` +
+      `<div class="faq">` +
+      L.faq.map((q) => `<details class="faq-item"><summary>${esc(q.pregunta)}</summary><div class="faq-a">${esc(q.respuesta)}</div></details>`).join('') +
+      `</div></div></section>`;
+  }
+
   // --- About ---
   let aboutHtml = '';
   if (L.mostrarAbout !== false && (L.aboutTexto || L.aboutTitulo)) {
@@ -296,7 +314,7 @@ async function renderTaller(env, L, request) {
 
   const footer = `<footer><p>BlackQuack · <a href="https://blackquack.cl">blackquack.cl</a></p></footer>`;
 
-  const body = heroHtml + detallesHtml + beneHtml + galeriaHtml + reservarSection + testiHtml + aboutHtml + footer;
+  const body = heroHtml + detallesHtml + beneHtml + galeriaHtml + reservarSection + testiHtml + faqHtml + aboutHtml + footer;
 
   const bqConfig = snap && snap.abierta ? {
     tallerId: L.tallerId, ctaText,

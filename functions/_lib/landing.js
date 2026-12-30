@@ -17,6 +17,7 @@ export function landingGroq(slug) {
     'mostrarBeneficios,beneficiosTitulo,beneficios[]{titulo,texto},' +
     'mostrarGaleria,galeriaTitulo,"galeria":galeria[].asset->url,' +
     'mostrarTestimonios,' +
+    'mostrarFaq,faqTitulo,faq[]{pregunta,respuesta},' +
     'mostrarAbout,aboutTitulo,aboutTexto,"aboutImagen":aboutImagen.asset->url,' +
     '"producto":producto->{"id":sku,title,description,price,stock,"image_url":image.asset->url,digital}' +
     '}'

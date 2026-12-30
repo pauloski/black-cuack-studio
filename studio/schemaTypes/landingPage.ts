@@ -198,6 +198,38 @@ export const landingPage = defineType({
       description: 'Usa los testimonios curados del sitio (los mismos de la home).',
       initialValue: true,
     }),
+    defineField({
+      name: 'mostrarFaq',
+      title: 'Mostrar preguntas frecuentes',
+      type: 'boolean',
+      group: 'secciones',
+      initialValue: false,
+    }),
+    defineField({
+      name: 'faqTitulo',
+      title: 'Título de preguntas frecuentes',
+      type: 'string',
+      group: 'secciones',
+      initialValue: 'Preguntas frecuentes',
+      hidden: ({parent}) => !parent?.mostrarFaq,
+    }),
+    defineField({
+      name: 'faq',
+      title: 'Preguntas',
+      type: 'array',
+      group: 'secciones',
+      hidden: ({parent}) => !parent?.mostrarFaq,
+      of: [
+        defineArrayMember({
+          type: 'object',
+          fields: [
+            defineField({name: 'pregunta', title: 'Pregunta', type: 'string', validation: (r) => r.required()}),
+            defineField({name: 'respuesta', title: 'Respuesta', type: 'text', rows: 3, validation: (r) => r.required()}),
+          ],
+          preview: {select: {title: 'pregunta', subtitle: 'respuesta'}},
+        }),
+      ],
+    }),
 
     // ---- Cierre (Sobre nosotros) ----
     defineField({

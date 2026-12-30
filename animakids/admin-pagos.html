@@ -327,7 +327,8 @@
           </div>
           <div class="grid2" style="margin-top:10px">
             <div><label>Cierre de inscripciones <span style="color:var(--muted);font-weight:400">(último día para reservar)</span></label><input type="date" id="tFLim" value="${esEvento?esc(e.fecha_limite||''):''}" /></div>
-            <div><label>Lugar / dirección (opcional)</label><input id="tLugar" value="${esc(e.lugar||'')}" placeholder="Sala Animakids, Valparaíso" /></div>
+            <div><label>Lugar / dirección (opcional)</label><input id="tLugar" value="${esc(e.lugar||'')}" placeholder="Sala Animakids, Valparaíso" ${esEvento&&t&&!e.lugar?'disabled':''} />
+              <label style="font-weight:400;font-size:.85rem;display:inline-flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="tLugarTBD" style="width:auto" ${esEvento&&t&&!e.lugar?'checked':''} onchange="document.getElementById('tLugar').disabled=this.checked;if(this.checked)document.getElementById('tLugar').value=''" /> Lugar por confirmar</label></div>
           </div>
           <div class="grid2" style="margin-top:10px">
             <div><label>Cupo mínimo (niños)</label><input id="tCupoMin" value="${esc(e.cupo_min||'')}" placeholder="6" /></div>
@@ -410,7 +411,7 @@
           payload.dia_vencimiento = 5; payload.acepta_beca = false;
           payload.fecha_inicio = fi; payload.fecha_fin = ff||''; payload.hora_inicio = hi||''; payload.hora_fin = hf||''; payload.fecha_limite = fl||'';
           payload.fecha_desc = buildFechaDesc(fi, ff, hi, hf);
-          payload.lugar = $('tLugar').value.trim();
+          payload.lugar = ($('tLugarTBD') && $('tLugarTBD').checked) ? '' : $('tLugar').value.trim();
           payload.descripcion = $('tDesc').value.trim();
           payload.cupo_min = Number($('tCupoMin').value)||null;
           payload.cupo_max = Number($('tCupoMax').value)||null;
